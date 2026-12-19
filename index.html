@@ -1,944 +1,165 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Tornados Stars</title>
-  <meta name="description" content="Симулятор игровой империи. Обойти Rockstar, взять пять Игр года, заработать $50 млрд." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Serif&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      --bg: #0c0c0e; --elev: #141416; --surf: #1a1a1d; --fg: #ecece8;
-      --muted: #8e8e87; --subtle: #6a6a64; --border: #2c2c31;
-      --acc: #b7c4ce; --acc-fg: #0c0c0e; --danger: #c45c4a; --ok: #7d9a7a;
-      --r: 12px;
-    }
-    * { box-sizing: border-box; }
-    html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--fg); }
-    body { font-family: Outfit, system-ui, sans-serif; line-height: 1.5; }
-    button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
-    button:disabled { opacity: .4; cursor: default; }
-    h1, h2, .serif { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; }
-    #app { min-height: 100dvh; display: flex; flex-direction: column; position: relative; }
-    .grain { pointer-events: none; position: fixed; inset: 0; opacity: .07; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
-    header.hud { border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--elev) 90%, transparent); display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 12px 20px; }
-    header.hud .name { font-family: "Instrument Serif", serif; font-size: 1.15rem; }
-    header.hud .stat { font-size: 12px; color: var(--muted); display: flex; gap: 6px; }
-    header.hud .stat b { color: var(--fg); font-weight: 500; font-variant-numeric: tabular-nums; }
-    .wrap { display: flex; flex: 1; min-height: 0; }
-    main { flex: 1; min-width: 0; padding: 32px 20px 80px; max-width: 820px; margin: 0 auto; width: 100%; }
-    aside.news { width: 280px; flex-shrink: 0; border-left: 1px solid var(--border); background: color-mix(in srgb, var(--elev) 50%, transparent); padding: 20px 16px; display: none; }
-    @media (min-width: 1024px) { aside.news { display: block; } }
-    .kicker { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
-    h1 { font-size: clamp(2rem, 6vw, 3.4rem); line-height: .95; letter-spacing: -.02em; margin: 8px 0 16px; }
-    h2.serif { font-size: 1.6rem; margin: 0 0 10px; }
-    p.lead { color: var(--muted); max-width: 34rem; }
-    .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
-    .btn { min-height: 48px; border-radius: 999px; border: 1px solid var(--border); background: var(--acc); color: var(--acc-fg); padding: 0 22px; font: 500 15px Outfit, sans-serif; }
-    .btn.ghost { background: transparent; color: var(--fg); }
-    .btn.quiet { background: var(--surf); color: var(--fg); }
-    .btn.full { width: 100%; }
-    label.field { display: block; font-size: 14px; color: var(--muted); margin-top: 22px; }
-    input[type="text"] { width: 100%; margin-top: 8px; min-height: 48px; border-radius: var(--r); border: 1px solid var(--border); background: var(--elev); color: var(--fg); padding: 0 14px; font: 16px Outfit, sans-serif; }
-    input[type="range"] { width: 100%; margin-top: 10px; accent-color: var(--acc); }
-    .grid2 { display: grid; gap: 10px; margin-top: 12px; }
-    @media (min-width: 640px) { .grid2 { grid-template-columns: 1fr 1fr; } }
-    .card { text-align: left; border: 1px solid var(--border); background: var(--elev); border-radius: 16px; padding: 14px; color: inherit; min-height: 72px; }
-    .card.on { border-color: var(--acc); background: var(--surf); }
-    .card b { display: block; font-weight: 500; }
-    .card span { display: block; margin-top: 4px; font-size: 13px; color: var(--muted); }
-    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-    .chip { min-height: 44px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--fg); padding: 0 14px; font: 14px Outfit, sans-serif; }
-    .chip.on { background: var(--acc); color: var(--acc-fg); border-color: var(--acc); }
-    .choice { width: 100%; display: flex; gap: 12px; text-align: left; border: 1px solid var(--border); background: var(--surf); border-radius: var(--r); padding: 12px; color: inherit; }
-    .choice:hover { border-color: color-mix(in srgb, var(--acc) 50%, var(--border)); }
-    .num { width: 28px; height: 28px; flex-shrink: 0; border: 1px solid var(--border); border-radius: 8px; display: grid; place-items: center; font: 12px/1 "IBM Plex Mono", monospace; color: var(--acc); }
-    .flash { border: 1px solid var(--border); background: var(--surf); border-radius: var(--r); padding: 12px 14px; margin: 16px 0; }
-    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 16px 0; }
-    @media (min-width: 640px) { .stats { grid-template-columns: repeat(4, 1fr); } }
-    .statbox { border: 1px solid var(--border); background: var(--elev); border-radius: var(--r); padding: 10px 12px; }
-    .statbox i { font-style: normal; font-size: 11px; color: var(--subtle); }
-    .statbox b { display: block; font-weight: 500; font-variant-numeric: tabular-nums; }
-    .bar { height: 6px; background: var(--surf); border-radius: 99px; overflow: hidden; }
-    .bar > i { display: block; height: 100%; background: var(--acc); }
-    .quote { border-left: 1px solid var(--border); padding-left: 14px; margin: 14px 0; }
-    .quote footer { font-size: 12px; color: var(--subtle); margin-top: 4px; }
-    .person { width: 100%; text-align: left; border: 1px solid var(--border); background: var(--elev); border-radius: var(--r); padding: 12px; color: inherit; }
-    .person.on { border-color: var(--acc); background: var(--surf); }
-    .person.warn { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
-    .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; }
-    .ok { color: var(--ok); } .bad { color: var(--danger); }
-    .news-item { border-bottom: 1px solid var(--border); padding: 0 0 12px; margin-bottom: 12px; font-size: 14px; }
-    .news-item time { display: block; font-size: 11px; color: var(--subtle); }
-    .cover { aspect-ratio: 3/4; border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden; background: var(--surf); }
-    .cover .blob { position: absolute; right: -20px; top: -20px; width: 80px; height: 80px; background: var(--acc); opacity: .8; }
-    .cover .t { position: relative; font-family: "Instrument Serif", serif; font-size: 15px; }
-    .emblems { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-    .emb { width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 8px; background: var(--surf); position: relative; overflow: hidden; }
-    .emb.on { border-color: var(--acc); }
-    .emb i { position: absolute; background: var(--acc); }
-    .chat { border: 1px solid var(--border); background: var(--elev); border-radius: var(--r); padding: 14px; margin-top: 28px; }
-    .chat .who { font-size: 12px; color: var(--acc); }
-    .mob-news { border-top: 1px solid var(--border); padding: 12px 16px 24px; }
-    @media (min-width: 1024px) { .mob-news { display: none; } }
-    summary { cursor: pointer; letter-spacing: .16em; text-transform: uppercase; font-size: 11px; color: var(--muted); }
-    .score { font-family: "Instrument Serif", serif; font-size: 3.2rem; line-height: 1; }
-    .hidden { display: none !important; }
-    .list { border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
-    .list div { display: flex; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--border); font-size: 14px; }
-    .list div:last-child { border-bottom: 0; }
-    .you { background: var(--surf); }
-  </style>
+<meta charset="utf-8">
+<title>Мой ИИ</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Мой ИИ">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#EEF1F6">
+<style>
+:root{--bg:#EEF1F6;--card:#fff;--ink:#1B2433;--mute:#6B7587;--line:#DDE2EB;--acc:#2F5BFF;--accink:#fff;--err:#C8302F}
+@media (prefers-color-scheme:dark){:root{--bg:#141A26;--card:#1E2635;--ink:#E8ECF4;--mute:#8E99AD;--line:#2B3548;--acc:#6C8CFF;--accink:#0E1424;--err:#FF7C7B}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,system-ui,"Segoe UI",sans-serif;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--line)}
+header h1{font-size:19px;margin:0;font-weight:650}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.icon{width:40px;height:40px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:20px}
+#list{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px;-webkit-overflow-scrolling:touch}
+.empty{margin:auto;text-align:center;color:var(--mute);max-width:280px}
+.empty b{display:block;color:var(--ink);font-size:20px;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:15px;color:var(--ink)}
+.msg{max-width:88%;padding:10px 14px;border-radius:18px;white-space:pre-wrap;word-wrap:break-word}
+.me{align-self:flex-end;background:var(--acc);color:var(--accink);border-bottom-right-radius:6px}
+.ai{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:6px}
+.ai.err{color:var(--err)}
+.ai.think{color:var(--mute)}
+.game{display:flex;align-items:center;gap:12px;align-self:flex-start;width:min(88%,360px);background:var(--card);border:1px solid var(--line);border-left:5px solid var(--acc);border-radius:14px;padding:12px 14px;text-align:left}
+.game .t{flex:1;font-weight:600}
+.game .t small{display:block;font-weight:400;color:var(--mute)}
+.play{background:var(--acc);color:var(--accink);border-radius:10px;padding:9px 16px;font-weight:650}
+form{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+textarea{flex:1;resize:none;max-height:140px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:20px;padding:10px 14px;font:inherit;outline:none}
+textarea:focus-visible,input:focus-visible{outline:2px solid var(--acc)}
+#send{width:44px;height:44px;border-radius:50%;background:var(--acc);color:var(--accink);font-size:20px;align-self:flex-end}
+#send:disabled{opacity:.4}
+dialog{border:0;border-radius:18px;padding:20px;width:min(92vw,420px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h2{margin:0 0 12px;font-size:20px}
+label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
+input{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 12px;font:inherit}
+.row{display:flex;gap:8px;margin-top:18px}
+.row button{flex:1;padding:11px;border-radius:10px;border:1px solid var(--line)}
+.row .main{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:650}
+.hint{font-size:13px;color:var(--mute);margin-top:8px}
+#over{position:fixed;inset:0;background:#000;z-index:10;display:none}
+#over.on{display:block}
+#over iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+#close{position:absolute;top:calc(env(safe-area-inset-top) + 8px);left:10px;z-index:11;background:rgba(20,26,38,.75);color:#fff;border-radius:999px;padding:8px 14px;font-weight:600}
+</style>
 </head>
 <body>
-  <div class="grain"></div>
-  <div id="app"></div>
-  <script>
-(function () {
-  const SAVE = "tornados-stars-html-v1";
-  const SLOTS = "tornados-stars-html-slots";
-  const GENRES = {
-    openworld: { name: "Открытый мир", aud: 8500000 },
-    rpg: { name: "RPG", aud: 7200000 },
-    shooter: { name: "Шутер", aud: 9000000 },
-    horror: { name: "Хоррор", aud: 4200000 },
-    strategy: { name: "Стратегия", aud: 3500000 }
-  };
-  const SETTINGS = { western: "Вестерн", russia: "Россия", japan: "Япония", space: "Космос", cyberpunk: "Киберпанк", medieval: "Средневековье", modern: "Современность" };
-  const OFFICES = {
-    usa: { name: "США", city: "Лос-Анджелес", cost: 1.06, reach: 1.12 },
-    europe: { name: "Европа", city: "Варшава / Берлин", cost: 0.92, reach: 1 },
-    russia: { name: "Россия", city: "Москва", cost: 0.72, reach: 0.9 },
-    asia: { name: "Азия", city: "Токио", cost: 0.82, reach: 1.04 }
-  };
-  const DIFF = {
-    easy: { name: "Лёгкий", blurb: "Критики добрее. 89–99 случаются часто.", score: 10, cap: 99, floor: 68, goty: 88, band: 1 },
-    normal: { name: "Нормальный", blurb: "Рынок как есть. Честная касса.", score: 0, cap: 98, floor: 38, goty: 90, band: 1 },
-    hard: { name: "Сложный", blurb: "Баги больнее. Игра года с 91.", score: -6, cap: 96, floor: 32, goty: 91, band: 1 },
-    extreme: { name: "Экстрим", blurb: "Почти нет пощады. 89 — уже праздник.", score: -12, cap: 93, floor: 28, goty: 93, band: 0 }
-  };
-  const ROLES = { director: "Геймдиректор", cto: "CTO", narrative: "Нарратив", art: "Арт", composer: "Композитор", design: "Дизайн", ai: "ИИ" };
-  const CAST = { lead: "Герой", heroine: "Героиня", antagonist: "Антагонист", mentor: "Наставник" };
-  const COVERS = { dust: "Пыль", neon: "Неон", frost: "Иней", ink: "Тушь", chrome: "Хром", blood: "Кровь", moss: "Мох", void: "Пустота" };
-  const CHANNELS = [
-    { id: "trailer", name: "Трейлер", cost: 8000000, hype: 12 },
-    { id: "press", name: "Пресса", cost: 4000000, hype: 7 },
-    { id: "stream", name: "Стримеры", cost: 6000000, hype: 10 },
-    { id: "outdoor", name: "Наружка", cost: 10000000, hype: 8 }
-  ];
+<header><h1>Мой ИИ</h1><button class="icon" id="gear" aria-label="Настройки">⚙︎</button></header>
+<div id="list"></div>
+<form id="form"><textarea id="inp" rows="1" placeholder="Спросите о чём угодно"></textarea><button id="send" aria-label="Отправить">↑</button></form>
 
-  function T(id, name, role, skill, salary, tags, origin, demand, from) {
-    return { id, name, role, skill, salary, tags, origin, demand, from };
-  }
-  const PEOPLE = [
-    T("nelson", "Роб Нельсон", "director", 97, 11000000, ["openworld", "western", "modern"], "usa", 90000000, "ex-Rockstar"),
-    T("barlog", "Кори Барлог", "director", 93, 9500000, ["rpg", "horror"], "usa", 80000000, "ex-Sony"),
-    T("druckmann", "Нил Дракманн", "director", 95, 12000000, ["horror", "modern"], "usa", 100000000, "ex-Naughty Dog"),
-    T("kojima", "Хидео Кодзима", "director", 98, 18000000, ["space", "cyberpunk", "modern"], "asia", 140000000, "Kojima Productions"),
-    T("howard", "Тодд Говард", "director", 90, 13000000, ["rpg", "openworld", "medieval"], "usa", 110000000, "Bethesda"),
-    T("miyazaki", "Хидетака Миядзаки", "director", 97, 14000000, ["rpg", "medieval", "horror"], "asia", 120000000, "FromSoftware"),
-    T("toyama", "Кэйитиро Тояма", "director", 91, 6800000, ["horror", "japan"], "asia", 60000000, "Silent Hill"),
-    T("dyachenko", "Денис Дьяченко", "director", 89, 4200000, ["horror", "russia", "openworld"], "russia", 55000000, "ex-4A"),
-    T("levine", "Кен Левин", "director", 94, 9000000, ["horror", "cyberpunk"], "usa", 85000000, "ex-Irrational"),
-    T("kuznetsova", "Ольга Кузнецова", "director", 84, 2800000, ["horror", "russia", "rpg"], "russia", 35000000, "ex-Ice-Pick"),
-    T("landers", "Маркус Лендерс", "director", 90, 7100000, ["horror", "modern"], "europe", 85000000, "ex-Remedy"),
-    T("yasuda", "Фумихико Ясуда", "director", 88, 5800000, ["medieval", "japan"], "asia", 70000000, "Team Ninja"),
-    T("strauser", "Алекс Страузер", "cto", 94, 8500000, ["openworld", "engine"], "usa", 90000000, "ex-Rockstar"),
-    T("sweeney", "Тим Суини", "cto", 96, 16000000, ["engine", "openworld"], "usa", 150000000, "Epic"),
-    T("glushkov", "Сергей Глушков", "cto", 87, 3600000, ["horror", "russia"], "russia", 45000000, "ex-4A"),
-    T("castellani", "Луи Кастеллани", "cto", 90, 7200000, ["openworld"], "europe", 90000000, "ex-Ubisoft"),
-    T("tanaka", "Юки Танака", "cto", 86, 4500000, ["medieval", "japan"], "asia", 55000000, "ex-FromSoftware"),
-    T("simpson", "Дэвид Симпсон", "cto", 91, 8000000, ["shooter"], "usa", 80000000, "ex-id Tech"),
-    T("karset", "Кари Сетер", "narrative", 92, 5200000, ["rpg", "medieval"], "europe", 70000000, "ex-CDPR"),
-    T("starobinets", "Анна Старобинец", "narrative", 90, 3400000, ["horror", "russia", "modern"], "russia", 40000000, "проза"),
-    T("karpyshyn", "Дрю Карпишин", "narrative", 91, 6200000, ["rpg", "space"], "usa", 80000000, "ex-BioWare"),
-    T("short", "Эмили Шорт", "narrative", 92, 5200000, ["rpg"], "europe", 60000000, "IF"),
-    T("dansky", "Ричард Дански", "narrative", 90, 5800000, ["cyberpunk"], "usa", 75000000, "ex-Irrational"),
-    T("makie", "Карин Маки", "narrative", 86, 3800000, ["rpg", "japan"], "asia", 50000000, "ex-Square"),
-    T("ito", "Масахиро Ито", "art", 93, 5200000, ["horror", "japan"], "asia", 70000000, "Silent Hill"),
-    T("blum", "Йен Блуменшайн", "art", 91, 5600000, ["openworld", "modern", "western"], "usa", 90000000, "ex-Rockstar"),
-    T("petrova", "Дарья Петрова", "art", 84, 2300000, ["russia", "modern"], "russia", 30000000, "ex-1C"),
-    T("lang", "Аманда Ланг", "art", 90, 5000000, ["horror"], "usa", 80000000, "ex-Naughty Dog"),
-    T("takahashi", "Рюдзи Такахаси", "art", 89, 4200000, ["medieval", "horror"], "asia", 60000000, "ex-FromSoftware"),
-    T("yamaoka", "Акира Ямаока", "composer", 95, 4800000, ["horror", "japan"], "asia", 70000000, "Silent Hill"),
-    T("santaolalla", "Густаво Сантаолалья", "composer", 94, 6200000, ["western", "openworld"], "latin", 90000000, "кино"),
-    T("zimmer", "Ханс Циммер", "composer", 93, 12000000, ["space", "modern", "openworld"], "europe", 140000000, "кино"),
-    T("belaya", "Ольга Белая", "composer", 85, 1400000, ["russia", "horror"], "russia", 22000000, "независимо"),
-    T("soul", "Джереми Соул", "composer", 92, 5100000, ["rpg", "medieval"], "usa", 75000000, "Skyrim"),
-    T("mitsuda", "Ясунори Мицуда", "composer", 91, 4400000, ["rpg", "japan"], "asia", 60000000, "Chrono"),
-    T("williams", "Эрик Уильямс", "design", 90, 4600000, ["shooter"], "usa", 80000000, "ex-Naughty Dog"),
-    T("colantonio", "Рафаэль Колантонио", "design", 92, 6000000, ["cyberpunk"], "europe", 80000000, "ex-Arkane"),
-    T("fujimoto", "Сатоси Фудзимото", "design", 91, 4000000, ["japan", "openworld"], "asia", 65000000, "ex-Nintendo"),
-    T("sokolova", "Катя Соколова", "design", 83, 2200000, ["strategy", "shooter", "russia"], "russia", 32000000, "ex-Gaijin"),
-    T("shiba", "Хидэтака Шиба", "design", 91, 3900000, ["rpg", "medieval", "horror"], "asia", 55000000, "ex-FromSoftware"),
-    T("schulman", "Джон Шульман", "ai", 96, 8500000, ["openworld", "rpg"], "usa", 100000000, "ex-OpenAI"),
-    T("efimov", "Алексей Ефимов", "ai", 90, 3800000, ["russia"], "russia", 50000000, "ex-Yandex"),
-    T("still", "Джейкоб Стилл", "ai", 90, 6500000, ["openworld", "modern"], "usa", 90000000, "ex-Rockstar"),
-    T("sato", "Хиро Сато", "ai", 88, 4100000, ["japan", "shooter"], "asia", 55000000, "ex-Nintendo"),
-    T("clark", "Роджер Кларк", "lead", 94, 6500000, ["western", "openworld"], "usa", 90000000, "RDR2"),
-    T("petrov", "Александр Петров", "lead", 88, 4500000, ["russia", "modern", "horror"], "russia", 50000000, "кино"),
-    T("murphy", "Киллиан Мёрфи", "lead", 93, 12000000, ["modern", "space", "horror"], "europe", 120000000, "кино"),
-    T("pascal", "Педро Паскаль", "lead", 90, 11000000, ["horror", "modern", "western"], "latin", 110000000, "TLOU"),
-    T("reedus", "Норман Ридус", "lead", 87, 8000000, ["horror", "modern", "western"], "usa", 90000000, "кино"),
-    T("tsuda", "Кэндзиро Цуда", "lead", 89, 2800000, ["japan", "cyberpunk", "space"], "asia", 40000000, "сейю"),
-    T("roth", "Тим Рот", "lead", 90, 7000000, ["modern", "horror", "cyberpunk"], "europe", 80000000, "кино"),
-    T("chastain", "Джессика Честейн", "heroine", 91, 10000000, ["modern", "horror", "space"], "usa", 110000000, "кино"),
-    T("peresild", "Юлия Пересильд", "heroine", 85, 2200000, ["russia", "space", "modern"], "russia", 35000000, "кино"),
-    T("swinton", "Тильда Суинтон", "heroine", 92, 8000000, ["space", "horror", "cyberpunk"], "europe", 90000000, "кино"),
-    T("green", "Ева Грин", "heroine", 89, 8500000, ["horror", "cyberpunk"], "europe", 90000000, "кино"),
-    T("hamatova", "Чулпан Хаматова", "heroine", 88, 2000000, ["russia", "modern"], "russia", 30000000, "театр"),
-    T("aragaki", "Юи Арагаки", "heroine", 83, 2500000, ["japan", "modern"], "asia", 35000000, "кино"),
-    T("waltz", "Кристоф Вальц", "antagonist", 94, 8500000, ["western", "modern"], "europe", 90000000, "кино"),
-    T("garmash", "Сергей Гармаш", "antagonist", 88, 2400000, ["russia", "modern"], "russia", 32000000, "кино"),
-    T("dafoe", "Уиллем Дефо", "antagonist", 93, 8000000, ["horror", "modern"], "usa", 90000000, "кино"),
-    T("fiennes", "Рэйф Файнс", "antagonist", 92, 8800000, ["modern", "horror"], "europe", 90000000, "кино"),
-    T("serebryakov", "Алексей Серебряков", "antagonist", 89, 2600000, ["russia", "modern"], "russia", 35000000, "кино"),
-    T("song", "Сон Кан-хо", "antagonist", 91, 5500000, ["modern", "horror"], "asia", 70000000, "кино"),
-    T("hopkins", "Энтони Хопкинс", "mentor", 97, 8000000, ["space", "horror", "rpg"], "europe", 90000000, "кино"),
-    T("freeman", "Морган Фриман", "mentor", 90, 8500000, ["modern", "space", "rpg"], "usa", 90000000, "кино"),
-    T("kitano", "Такеши Китано", "mentor", 93, 4500000, ["japan", "modern"], "asia", 55000000, "кино"),
-    T("mironov", "Евгений Миронов", "mentor", 87, 2200000, ["russia", "modern"], "russia", 30000000, "кино"),
-    T("mirren", "Хелен Миррен", "mentor", 92, 8000000, ["modern", "rpg"], "europe", 85000000, "кино"),
-    T("ford", "Харрисон Форд", "mentor", 91, 12000000, ["space", "modern"], "usa", 110000000, "кино")
-  ];
-  const BY = Object.fromEntries(PEOPLE.map((p) => [p.id, p]));
+<dialog id="dlg">
+  <h2>Настройки</h2>
+  <label for="key">Ключ Gemini API</label>
+  <input id="key" type="password" autocomplete="off" placeholder="AIza…">
+  <label for="model">Модель</label>
+  <input id="model" type="text" autocomplete="off">
+  <div class="hint">Ключ хранится только на этом телефоне. Модель можно поменять, если Google переименует её.</div>
+  <div class="row"><button id="clear">Новый чат</button><button class="main" id="save">Сохранить</button></div>
+</dialog>
 
-  const EVENTS = [
-    { id: "cto-leaves", once: 1, w: 3, ok: (g) => g.p.lead.cto && g.p.months >= 6, title: "Усталость на вершине",
-      body: (g) => (BY[g.p.lead.cto]?.name || "CTO") + " закрывает ноутбук в два часа ночи: «Я больше так не могу».",
-      choices: [
-        { id: "keep", l: "Удержать: премия", h: "−$8 млн, мораль +" },
-        { id: "letgo", l: "Отпустить", h: "Потеря CTO, баги +" },
-        { id: "crunch", l: "Ещё один год", h: "Прогресс +, мораль −" }
-      ],
-      apply: {
-        keep: (g) => { g.cash -= 8e6; g.p.morale += 8; news(g, "Удержали технического директора.", "good"); flash(g, "CTO остаётся."); },
-        letgo: (g) => { g.p.lead.cto = null; g.p.bugs += 10; g.p.morale -= 6; flash(g, "CTO уходит."); },
-        crunch: (g) => { g.p.progress += 8; g.p.morale -= 14; g.p.bugs += 6; flash(g, "CTO стискивает зубы."); }
-      }
-    },
-    { id: "leak", once: 1, w: 4, ok: (g) => g.p.months >= 8, title: "Сюжет в сети",
-      body: (g) => "На форуме финал «" + g.p.title + "». Скрин из Confluence.",
-      choices: [
-        { id: "deny", l: "Отрицать", h: "Утечка живёт" },
-        { id: "rewrite", l: "Переписать финал", h: "Прогресс −, качество +" },
-        { id: "own", l: "Признать и сделать миф", h: "Хайп +" }
-      ],
-      apply: {
-        deny: (g) => { g.p.leak += 18; flash(g, "Официально это фейк."); news(g, "Утечка сюжета. Студия отрицает.", "bad"); },
-        rewrite: (g) => { g.p.leak += 4; g.p.progress -= 8; g.p.morale -= 7; g.p.q += 3; flash(g, "Третий акт уходит в огонь."); },
-        own: (g) => { g.p.leak += 12; g.p.hype += 10; g.p.meme = 1; flash(g, "Утечка стала легендой."); }
-      }
-    },
-    { id: "rockstar", once: 1, w: 5, ok: (g) => g.p.genre === "openworld" || g.p.setting === "western" || g.p.setting === "modern", title: "Тень Рокстара",
-      body: () => "Bloomberg: Rockstar сдвинула билборд. Ваш жанр — в одном предложении с их ударом.",
-      choices: [
-        { id: "pivot", l: "Сместить акцент", h: "Меньше конкуренции" },
-        { id: "fight", l: "Бить в лоб", h: "−$15 млн, хайп +" },
-        { id: "poach", l: "Переманить человека Rockstar", h: "−$12 млн, команда +" }
-      ],
-      apply: {
-        pivot: (g) => { g.p.q += 2; g.p.hype -= 3; flash(g, "Вы делаете другую боль."); },
-        fight: (g) => { g.cash -= 15e6; g.p.hype += 12; g.p.bugs += 7; g.p.q += 4; news(g, g.studio + " расширяет мир в ответ на Rockstar.", "rival"); flash(g, "Карта растёт."); },
-        poach: (g) => { g.cash -= 12e6; g.head += 1; g.p.q += 5; g.p.morale += 5; flash(g, "Человек с Z-слоя пьёт ваш кофе."); }
-      }
-    },
-    { id: "streamer", once: 1, w: 4, ok: (g) => g.p.progress > 35, title: "Закрытый показ",
-      body: () => "Крупный стример просит час с билдом. Сыро. Клипы.",
-      choices: [
-        { id: "honest", l: "Честный срез", h: "Риск" },
-        { id: "refuse", l: "Отказать", h: "Безопасно" },
-        { id: "fake", l: "Накрученное демо", h: "Хайп сейчас" }
-      ],
-      apply: {
-        honest: (g) => { if (g.p.bugs < 28 && g.p.progress > 45) { g.p.hype += 14; g.p.stream += 12; flash(g, "Стример: «это другое»."); news(g, "Стример в восторге.", "good"); } else { g.p.hype -= 6; flash(g, "Конь сквозь текстуру."); } },
-        refuse: (g) => { g.p.hype -= 2; g.p.polish += 3; flash(g, "Тишина до релиза."); },
-        fake: (g) => { g.p.hype += 16; g.p.q -= 6; flash(g, "Демо врёт красиво."); }
-      }
-    },
-    { id: "actor", once: 1, w: 3, ok: (g) => g.p.cast.lead && g.p.months >= 4, title: "Актёр ставит условие",
-      body: (g) => (BY[g.p.cast.lead]?.name || "Актёр") + " не выходит на захват. Сцена кажется ему пошлой.",
-      choices: [
-        { id: "cut", l: "Вырезать сцену", h: "Меньше остроты" },
-        { id: "pay", l: "Доплатить", h: "−$5 млн, качество +" },
-        { id: "replace", l: "Заменить", h: "Качество −" }
-      ],
-      apply: {
-        cut: (g) => { g.p.morale += 4; g.p.q -= 1; flash(g, "Сцена ушла. Тон жив."); },
-        pay: (g) => { g.cash -= 5e6; g.p.q += 4; flash(g, "Переписали. Дорого и правильно."); },
-        replace: (g) => { g.p.cast.lead = null; g.p.q -= 4; g.p.bugs += 3; flash(g, "Лицо героя теперь чужое."); }
-      }
-    },
-    { id: "slack", w: 5, ok: (g) => g.p.months >= 6, title: "Ссора в Slack",
-      body: (g) => (BY[g.p.lead.director]?.name || "Режиссёр") + " в 3:11: «Финал слабый». Тред на 40 сообщений.",
-      choices: [
-        { id: "lock", l: "Закрыть тред", h: "Мораль чуть −" },
-        { id: "talk", l: "Пусть договорят", h: "Риск / шанс" },
-        { id: "side", l: "Встать на сторону режиссёра", h: "Нарратив −" }
-      ],
-      apply: {
-        lock: (g) => { g.p.morale -= 3; flash(g, "Тред закрыт."); },
-        talk: (g) => { if (Math.random() < .5) { g.p.q += 4; g.p.morale += 4; flash(g, "Ссора стала лучше финалом."); } else { g.p.morale -= 8; news(g, "Утечка переписки.", "bad"); flash(g, "Скриншоты ушли в сеть."); } },
-        side: (g) => { g.p.q += 2; g.p.morale -= 5; flash(g, "Камера победила текст."); }
-      }
-    },
-    { id: "night", w: 4, ok: (g) => g.p.progress > 40, title: "Ночная сборка",
-      body: () => "Чат в 4:02. Не грузится Хабаровск. ИИ торговца цитирует Ницше.",
-      choices: [
-        { id: "fix", l: "Чинить до утра", h: "Баги −, мораль −" },
-        { id: "later", l: "В бэклог", h: "Мораль +" },
-        { id: "sleep", l: "Спать", h: "Мораль +, прогресс чуть −" }
-      ],
-      apply: {
-        fix: (g) => { g.p.bugs -= 8; g.p.morale -= 6; flash(g, "Конь больше не падает сквозь лёд."); },
-        later: (g) => { g.p.morale += 4; flash(g, "Бэклог толще. Команда жива."); },
-        sleep: (g) => { g.p.morale += 6; g.p.progress -= 2; flash(g, "Сон. Завтра мир не убежит."); }
-      }
-    },
-    { id: "meme", once: 1, w: 3, ok: (g) => g.p.progress > 50, title: "Игра стала мемом",
-      body: (g) => "Клип с «" + g.p.title + "» — 6 млн. Не тот кадр, который вы любите.",
-      choices: [
-        { id: "lean", l: "Оседлать мем", h: "Хайп +" },
-        { id: "ignore", l: "Игнорировать", h: "Спокойно" },
-        { id: "sue", l: "Юристы", h: "Хайп −" }
-      ],
-      apply: {
-        lean: (g) => { g.p.meme = 1; g.p.hype += 14; flash(g, "Мем работает на вас."); news(g, "Студия подхватила свой же мем.", "good"); },
-        ignore: (g) => { g.p.hype += 4; flash(g, "Мем живёт сам."); },
-        sue: (g) => { g.p.hype -= 6; flash(g, "Юристы убили шутку."); }
-      }
-    },
-    { id: "quiet", w: 2, ok: () => true, title: "Тихий квартал",
-      body: () => "Ни утечек. Ни скандалов. Только билд и кофе.",
-      choices: [
-        { id: "polish", l: "Полировать", h: "Баги −" },
-        { id: "scope", l: "Добавить систему", h: "Качество +, баги +" },
-        { id: "rest", l: "Дать команде выдохнуть", h: "Мораль +" }
-      ],
-      apply: {
-        polish: (g) => { g.p.bugs -= 6; g.p.polish += 5; flash(g, "Тишина полезна."); },
-        scope: (g) => { g.p.q += 3; g.p.bugs += 5; g.p.progress += 3; flash(g, "Новая система. И новые дыры."); },
-        rest: (g) => { g.p.morale += 8; g.p.progress -= 2; flash(g, "Люди живы. Билд подождёт."); }
-      }
-    }
-  ];
+<div id="over"><button id="close">Закрыть игру</button><iframe id="frame" sandbox="allow-scripts allow-modals allow-pointer-lock"></iframe></div>
 
-  function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
-  function money(n) {
-    const s = n < 0 ? "−" : "";
-    const a = Math.abs(n);
-    if (a >= 1e9) return s + "$" + (a / 1e9).toFixed(a >= 1e10 ? 1 : 2) + " млрд";
-    if (a >= 1e6) return s + "$" + (a / 1e6).toFixed(a >= 1e8 ? 0 : 1) + " млн";
-    return s + "$" + Math.round(a).toLocaleString("ru-RU");
-  }
-  function units(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + " млн" : Math.round(n).toLocaleString("ru-RU"); }
-  function when(y, m) { const s = m <= 1 || m === 11 ? "зима" : m <= 4 ? "весна" : m <= 7 ? "лето" : "осень"; return y + ", " + s; }
-  function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+<script>
+const SYS = "Ты дружелюбный помощник, отвечаешь по-русски. Когда просят создать игру или приложение, пиши его одним готовым HTML-файлом: весь CSS и JS внутри, без внешних библиотек и картинок по ссылкам. Игра должна работать на телефоне: управление касаниями, viewport width=device-width, на весь экран. Отдавай код одним блоком ```html, а перед ним коротко напиши, что сделано и как играть. Если просят изменить игру, присылай полный обновлённый файл.";
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+};
+let key = store.get('key', '');
+let model = store.get('model', 'gemini-3.5-flash');
+let msgs = store.get('msgs', []);
+let busy = false;
 
-  function news(g, text, tone) {
-    g.news.unshift({ y: g.year, m: g.month, text, tone: tone || "neutral" });
-    g.news = g.news.slice(0, 40);
-  }
-  function flash(g, t) { g.flash = t; g.log.unshift(g.year + ": " + t); g.log = g.log.slice(0, 40); }
-  function chatter(g, who, text) { g.chatter.unshift({ who, text, y: g.year }); g.chatter = g.chatter.slice(0, 24); }
+function split(text){
+  let m = text.match(/```html\s*([\s\S]*?)```/i) || text.match(/```html\s*([\s\S]*)$/i);
+  if(!m) return {text: text.trim(), html: null};
+  return {text: text.replace(m[0], '').trim(), html: m[1].trim()};
+}
+function add(cls, text){ const d = document.createElement('div'); d.className = 'msg ' + cls; d.textContent = text; $('list').appendChild(d); scroll(); return d; }
+function scroll(){ const l = $('list'); l.scrollTop = l.scrollHeight; }
+function addGame(html){
+  const d = document.createElement('div'); d.className = 'game';
+  const t = document.createElement('div'); t.className = 't'; t.textContent = 'Игра готова';
+  const s = document.createElement('small'); s.textContent = Math.round(html.length / 1024 * 10) / 10 + ' КБ'; t.appendChild(s);
+  const b = document.createElement('button'); b.className = 'play'; b.textContent = 'Играть';
+  b.onclick = () => openGame(html);
+  d.append(t, b); $('list').appendChild(d); scroll();
+}
+function openGame(html){ $('frame').srcdoc = html; $('over').classList.add('on'); }
+$('close').onclick = () => { $('over').classList.remove('on'); $('frame').srcdoc = ''; };
 
-  function timesFit(g, id, genre) { return (g.fit[id] && g.fit[id][genre]) || 0; }
-  function skill(p, genre, setting, times) {
-    const gh = p.tags.includes(genre), sh = p.tags.includes(setting);
-    let pen = gh && sh ? 0 : (gh || sh ? 2 : 6);
-    pen = Math.max(0, pen - Math.min(times || 0, 3) * 2);
-    return p.skill - pen;
-  }
-  function hint(p, genre, setting, times) {
-    const s = skill(p, genre, setting, times);
-    const d = s - p.skill;
-    const gn = GENRES[genre].name.toLowerCase();
-    if (d === 0 && times >= 3) return "Привык к " + gn + " (" + times + "). Снова " + s + ".";
-    if (d === 0) return "В " + gn + ": " + s + ". В точку.";
-    if (times > 0) return "В " + gn + ": " + s + " (" + d + "). Ещё " + Math.max(0, 3 - times) + " до привычки.";
-    return "В " + gn + ": " + s + " (" + d + "). Не его жанр. Три проекта — привыкнет.";
-  }
-  function costOf(p, office, buyout) {
-    let m = 1;
-    if (office === "usa" && (p.origin === "usa" || p.origin === "latin")) m *= .88;
-    if (office === "russia" && p.origin === "russia") m *= .72;
-    if (office === "asia" && p.origin === "asia") m *= .78;
-    if (office === "europe" && p.origin === "europe") m *= .9;
-    if (office === "usa") m *= 1.06;
-    const base = Math.round(p.salary * m);
-    return buyout ? Math.round(base * 1.85) + 3e6 : base;
-  }
-
-  function rivalsInit() {
-    return [
-      { id: "rockstar", name: "Rockstar Games", brand: 98, goty: 8, revenue: 8e9, last: 96, games: 12, pipe: { title: "Vice Count", genre: "openworld", setting: "modern", progress: 40, eta: 2025, q: 92 } },
-      { id: "cdpr", name: "CD Projekt RED", brand: 88, goty: 3, revenue: 1.2e9, last: 86, games: 5, pipe: { title: "Witcher: White Wolf", genre: "rpg", setting: "medieval", progress: 20, eta: 2026, q: 88 } },
-      { id: "nd", name: "Naughty Dog", brand: 90, goty: 4, revenue: 1.8e9, last: 91, games: 6, pipe: { title: "Intergalactic", genre: "shooter", setting: "space", progress: 30, eta: 2026, q: 90 } },
-      { id: "ntd", name: "Nintendo", brand: 96, goty: 10, revenue: 6e9, last: 93, games: 20, pipe: { title: "Zelda: Fold", genre: "openworld", setting: "medieval", progress: 50, eta: 2025, q: 94 } },
-      { id: "fs", name: "FromSoftware", brand: 91, goty: 3, revenue: 9e8, last: 92, games: 8, pipe: { title: "Ashen Crown", genre: "rpg", setting: "medieval", progress: 25, eta: 2026, q: 91 } }
-    ];
-  }
-  function newGame() {
-    const st = {};
-    PEOPLE.forEach((p) => st[p.id] = "open");
-    return {
-      phase: "title", studio: "", office: null, culture: null, year: 2024, month: 3,
-      cash: 350000000, start: 350000000, brand: 12, goty: 0, lifeRev: 0, lifeProf: 0,
-      head: 10, hired: [], status: st, rivalMap: {}, fit: {}, difficulty: "normal",
-      emblem: "mark", p: null, catalog: [], rivals: rivalsInit(), news: [{ y: 2024, m: 3, text: "Рынок ждёт. Rockstar молчит.", tone: "neutral" }],
-      log: [], flash: null, event: null, used: [], rng: (Date.now() % 1e9) || 1,
-      mkt: 0, channels: [], release: null, beat: false, chatter: [], mail: [], draft: {}
-    };
-  }
-
-  let G = newGame();
-  let ui = { role: "director", castRole: "lead", cover: "dust", channels: ["trailer", "press"] };
-
-  function persist() { try { localStorage.setItem(SAVE, JSON.stringify(G)); } catch (e) {} }
-  function load() {
-    try {
-      const raw = localStorage.getItem(SAVE);
-      if (!raw) return;
-      const p = JSON.parse(raw);
-      G = Object.assign(newGame(), p);
-      if (!G.status) G.status = newGame().status;
-      if (!G.fit) G.fit = {};
-      if (!G.chatter) G.chatter = [];
-    } catch (e) {}
-  }
-  function slotList() {
-    try { return JSON.parse(localStorage.getItem(SLOTS) || "[null,null,null,null]"); } catch (e) { return [null, null, null, null]; }
-  }
-  function writeSlot(i) {
-    const s = slotList();
-    s[i] = { name: G.studio, year: G.year, phase: G.phase, cash: G.cash, state: G };
-    try { localStorage.setItem(SLOTS, JSON.stringify(s)); } catch (e) {}
-    persist();
-    flash(G, "Сохранено в слот " + (i + 1) + ".");
-    render();
-  }
-  function loadSlot(i) {
-    const s = slotList()[i];
-    if (!s || !s.state) return;
-    G = Object.assign(newGame(), s.state);
-    persist();
-    render();
-  }
-
-  function yourPower() {
-    return G.brand * 8 + G.goty * 40 + Math.log10(Math.max(1, G.lifeRev)) * 12 + (G.catalog[0]?.critics || 0) * 0.3;
-  }
-  function rivalPower(r) {
-    return r.brand * 8 + r.goty * 40 + Math.log10(Math.max(1, r.revenue)) * 12 + r.last * 0.3;
-  }
-  function board() {
-    const rows = G.rivals.map((r) => ({ id: r.id, name: r.name, pow: rivalPower(r), you: false }));
-    rows.push({ id: "you", name: G.studio || "Вы", pow: yourPower(), you: true });
-    rows.sort((a, b) => b.pow - a.pow);
-    return rows;
-  }
-  function rank() { return board().findIndex((x) => x.you) + 1; }
-
-  function tickRivals() {
-    const titles = {
-      rockstar: ["Red Dead Legacy", "Vice Count", "L.A. Nocturne", "Bison City"],
-      cdpr: ["Cyberpunk 2088", "Sirens of Novigrad", "Phantom Line"],
-      nd: ["The Last of Us: North", "Uncharted: Dust", "Intergalactic"],
-      ntd: ["Mario Kart Arcadia", "Pikmin 5", "Star Fox: Fold"],
-      fs: ["Ashen Crown", "Nightreign II", "The Painted King"]
-    };
-    G.rivals.forEach((r) => {
-      if (!r.pipe) {
-        const pref = { rockstar: ["openworld", "modern"], cdpr: ["rpg", "medieval"], nd: ["horror", "modern"], ntd: ["openworld", "japan"], fs: ["rpg", "medieval"] }[r.id] || ["rpg", "modern"];
-        r.pipe = { title: (titles[r.id] || ["Untitled"])[Math.floor(Math.random() * (titles[r.id] || ["U"]).length)], genre: pref[0], setting: pref[1], progress: 8, eta: G.year + 2, q: 80 + Math.floor(Math.random() * 14) };
-        news(G, r.name + " запускает «" + r.pipe.title + "».", "rival");
-        return;
-      }
-      r.pipe.progress += r.id === "rockstar" ? 6 : 9;
-      if (r.pipe.progress >= 100 || G.year >= r.pipe.eta) {
-        let sc = Math.round(r.pipe.q + (Math.random() - .5) * 8);
-        if (sc >= 85 && sc <= 87) sc = 89;
-        sc = clamp(sc, 60, 97);
-        r.last = sc; r.games++; r.revenue += (4e6 + r.brand * 80000) * 70 * .7;
-        if (sc >= 90) r.goty++;
-        news(G, r.name + " выпускает «" + r.pipe.title + "» — критики " + sc + (sc >= 90 ? ", претендент на GOTY" : "") + ".", sc >= 90 ? "rival" : "neutral");
-        r.pipe = null;
-      }
+function render(){
+  const l = $('list'); l.innerHTML = '';
+  if(!msgs.length){
+    const e = document.createElement('div'); e.className = 'empty';
+    e.innerHTML = '<b>Что сделаем?</b>Можно задать вопрос или попросить создать игру.';
+    const c = document.createElement('div'); c.className = 'chips';
+    ['Создай игру шахматы', 'Сделай змейку', 'Объясни признаки равенства треугольников'].forEach(q => {
+      const b = document.createElement('button'); b.className = 'chip'; b.textContent = q; b.onclick = () => send(q); c.appendChild(b);
     });
-    if (Math.random() < .5) {
-      const goss = ["Kotaku: секретный проект в Санта-Монике.", "Reddit: одиночный AAA мёртв?", "Bloomberg: звёзды в играх подорожали на 40%.", "Канобу: русский сеттинг снова в моде.", "The Guardian: игры стали сериалами."];
-      news(G, goss[Math.floor(Math.random() * goss.length)], "neutral");
-    }
+    e.appendChild(c); l.appendChild(e); return;
   }
-  function advance(months) {
-    G.month += months;
-    while (G.month > 11) { G.month -= 12; G.year++; }
-    tickRivals();
-  }
+  msgs.forEach(m => {
+    if(m.role === 'user') add('me', m.text);
+    else { const p = split(m.text); if(p.text) add('ai', p.text); if(p.html) addGame(p.html); }
+  });
+}
 
-  function pickEvent() {
-    const pool = EVENTS.filter((e) => e.ok(G) && !(e.once && G.used.includes(e.id)));
-    const w = [];
-    (pool.length ? pool : EVENTS.filter((e) => e.id === "quiet")).forEach((e) => { for (let i = 0; i < e.w; i++) w.push(e); });
-    return w[Math.floor(Math.random() * w.length)];
-  }
-  function present(ev) {
-    G.event = { id: ev.id, title: ev.title, body: ev.body(G), choices: ev.choices };
-  }
-
-  function band(n, lo, hi, doBand) {
-    let r = Math.round(n);
-    if (doBand && r >= 85 && r <= 87) r = 89;
-    return clamp(r, lo, hi);
-  }
-  function roleSk(role) {
-    const id = G.p.lead[role];
-    if (!id) return 62;
-    const t = BY[id];
-    return t ? skill(t, G.p.genre, G.p.setting, timesFit(G, id, G.p.genre)) : 70;
-  }
-  function simulate() {
-    const d = DIFF[G.difficulty];
-    const dir = roleSk("director"), nar = roleSk("narrative"), art = roleSk("art"), cto = roleSk("cto"), comp = roleSk("composer"), des = roleSk("design"), ai = G.p.lead.ai ? roleSk("ai") : 50;
-    const cast = ["lead", "heroine", "antagonist", "mentor"].map((k) => {
-      const id = G.p.cast[k]; if (!id) return 60; const t = BY[id]; return t ? skill(t, G.p.genre, G.p.setting, timesFit(G, id, G.p.genre)) : 70;
-    }).reduce((a, b) => a + b, 0) / 4;
-    let syn = 0;
-    Object.values(G.p.lead).concat(Object.values(G.p.cast)).forEach((id) => {
-      const t = BY[id]; if (!t) return;
-      if (t.tags.includes(G.p.genre)) syn += 3;
-      if (t.tags.includes(G.p.setting)) syn += 4;
-    });
-    let critics = 46 + dir * .14 + nar * .12 + art * .08 + cto * .06 + comp * .05 + des * .05 + ai * .03 + cast * .08 + syn * .55 + G.p.polish * .35 + G.p.q * .9 + (G.p.morale - 50) / 12 + (G.p.budget / 1.6e8) * 6 - G.p.bugs * .23 + (Math.random() - .5) * 6;
-    let players = 48 + des * .14 + dir * .08 + cto * .08 + nar * .07 + syn * .4 - G.p.bugs * .72 + G.p.q * .7 + (G.p.meme ? 4 : 0) + (Math.random() - .5) * 7;
-    critics += d.score; players += d.score;
-    if (G.office === "russia" && G.p.setting === "russia") critics += 7;
-    if (G.office === "asia" && G.p.setting === "japan") critics += 6;
-    critics = band(critics, d.floor, d.cap, d.band);
-    players = band(players, Math.max(24, d.floor - 6), d.cap, d.band);
-    const goty = critics >= d.goty && players >= d.goty;
-    const review = (critics * .42 + players * .58) / 100;
-    const hype = clamp(.55 + G.p.hype / 80 + G.mkt / 2.2e8, .4, 1.55);
-    let plat = 0; G.p.plats.forEach((x) => plat += ({ pc: 1, ps: 1.18, xbox: .72, switch: .58 }[x] || 1));
-    let rivalry = 1;
-    G.rivals.forEach((r) => { if (r.pipe && r.pipe.genre === G.p.genre) rivalry *= r.id === "rockstar" ? .62 : .82; });
-    const u = Math.max(120000, Math.round(GENRES[G.p.genre].aud * review * hype * clamp(.7 + G.brand / 140, .7, 1.45) * clamp(1 - G.p.leak / 140, .62, 1) * (G.p.meme ? 1.12 : 1) * (1 + G.p.stream / 100) * clamp(plat, .7, 2.4) * rivalry * OFFICES[G.office].reach * (.92 + Math.random() * .16)));
-    const rev = u * 69.99 * .7;
-    const profit = rev - G.p.budget - G.mkt;
-    const quotes = makeQuotes(critics, players, goty);
-    return { critics, players, units: u, revenue: rev, profit, goty, quotes, rankBefore: rank() };
-  }
-  function makeQuotes(c, pl, goty) {
-    const t = G.p.title;
-    const pool = [
-      { s: "Edge", t: t + " — редкий случай, когда масштаб не съедает человека.", min: 90 },
-      { s: "IGN", t: "Это не «ещё одна AAA». Это заявление.", min: 90 },
-      { s: "The Guardian", t: "Если это будущее AAA, будущее умеет плакать.", min: 90 },
-      { s: "Metacritic", t: "89. Великолепно. GOTY из этого не делают.", min: 89, max: 89 },
-      { s: "Канобу", t: "До GOTY не дотянуло. До любви — вполне.", min: 88, max: 89 },
-      { s: "IGN", t: "Крепкий AAA с характером. Не революция.", min: 80, max: 88 },
-      { s: "Kotaku", t: "Студия, о которой вчера не знали, сегодня диктует тон.", min: 82 },
-      { s: "Polygon", t: "Технически блестяще. Эмоционально — через раз.", min: 80, max: 88 },
-      { s: "Steam", t: "Mostly Positive. Ругаются — и не выходят.", min: 78, max: 88 },
-      { s: "Eurogamer", t: "Средняя игра с верхней полки цен.", min: 70, max: 79 },
-      { s: "IGN", t: "7 — самая обидная цифра.", min: 70, max: 79 },
-      { s: "OpenCritic", t: "Ниже планки жанра.", min: 0, max: 69 },
-      { s: "Steam", t: "Перехотел после патча 1.0.", min: 0, max: 69 },
-      { s: "Discord", t: "Я не плакал. У меня просто кончилась вода.", min: 86 },
-      { s: "Игромания", t: "Редко, когда AAA не стыдно советовать другу.", min: 84 }
-    ];
-    const hit = pool.filter((q) => c >= q.min && c <= (q.max == null ? 100 : q.max));
-    const src = (hit.length ? hit : pool).sort(() => Math.random() - .5);
-    const out = []; const seen = {};
-    src.forEach((q) => { if (!seen[q.s] && out.length < 5) { seen[q.s] = 1; out.push(q); } });
-    if (goty) out.unshift({ s: "The Game Awards", t: t + " — Игра года." });
-    if (c === 89 && !goty) out.unshift({ s: "TGA", t: "Номинация есть. Статуэтки нет." });
-    if (pl < 70) out.push({ s: "Steam", t: "Игроки жёстче критиков." });
-    return out.slice(0, 6);
-  }
-
-  function applyRelease(res) {
-    G.cash += res.revenue;
-    G.lifeRev += res.revenue;
-    G.lifeProf += res.profit;
-    G.brand = clamp(G.brand + (res.goty ? 18 : res.critics >= 80 ? 8 : res.critics < 70 ? -12 : 3), 0, 100);
-    if (res.goty) G.goty++;
-    G.catalog.unshift({ title: G.p.title, year: G.year, genre: G.p.genre, setting: G.p.setting, critics: res.critics, players: res.players, units: res.units, revenue: res.revenue, profit: res.profit, goty: res.goty, cover: G.p.cover, budget: G.p.budget + G.mkt });
-    res.rankAfter = rank();
-    G.release = res;
-    if (res.rankAfter === 1 && !G.beat) { G.beat = true; news(G, G.studio + " обходит Rockstar.", "good"); }
-    news(G, "Релиз «" + G.p.title + "»: критики " + res.critics + ", игроки " + res.players + (res.goty ? ", Игра года" : "") + ".", res.goty ? "good" : res.critics < 70 ? "bad" : "neutral");
-    G.mail.unshift({ from: res.quotes[0]?.s || "Пресса", title: "Про «" + G.p.title + "»", body: res.quotes[0]?.t || "", read: false });
-    chatter(G, "Продюсер", "Релиз закрыт. Критики " + res.critics + ", игроки " + res.players + ".");
-    G.phase = G.cash < 0 ? "bankrupt" : (G.goty >= 5 && G.lifeRev >= 5e10 && rank() === 1 ? "victory" : "release");
-  }
-
-  function markFit(ids) {
-    ids.forEach((id) => {
-      if (!id) return;
-      G.fit[id] = G.fit[id] || {};
-      G.fit[id][G.p.genre] = (G.fit[id][G.p.genre] || 0) + 1;
-      delete G.rivalMap[id];
-    });
-  }
-  function releaseTalent() {
-    Object.keys(G.status).forEach((id) => {
-      if (G.status[id] === "hired" || G.status[id] === "used") G.status[id] = "open";
-    });
-  }
-
-  function chooseEvent(cid) {
-    const ev = EVENTS.find((e) => e.id === G.event.id);
-    if (ev) {
-      G.used.push(ev.id);
-      (ev.apply[cid] || Object.values(ev.apply)[0])(G);
-      chatter(G, BY[G.p.lead.director]?.name || "Режиссёр", "Записали решение. Дальше — не в курилке.");
-    }
-    const pay = Math.round(G.head * 42000 * OFFICES[G.office].cost);
-    G.cash -= pay;
-    G.p.progress = clamp(G.p.progress + (100 / (G.p.target / 6)) * (.7 + G.p.morale / 160) + Math.random() * 4, 0, 100);
-    G.p.bugs = clamp(G.p.bugs + 2 - roleSk("cto") / 40 + Math.random() * 3, 0, 100);
-    G.p.months += 6;
-    G.p.morale = clamp(G.p.morale - 3, 10, 100);
-    advance(6);
-    if (G.cash < -5e6) { G.phase = "bankrupt"; G.event = null; persist(); render(); return; }
-    if (G.p.progress >= 100 || G.p.months >= G.p.target + 12) {
-      G.p.progress = 100; G.phase = "marketing"; G.event = null; news(G, G.p.title + " ушла на золото. " + when(G.year, G.month) + ".", "good");
-    } else {
-      present(pickEvent());
-    }
-    persist(); render();
-  }
-
-  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { var map = {"&":"\u0026amp;","<":"\u0026lt;",">":"\u0026gt;"}; map[String.fromCharCode(34)] = "\u0026quot;"; map["'"] = "\u0026#39;"; return map[c]; }); }
-
-  function hud() {
-    if (G.phase === "title") return "";
-    return `<header class="hud">
-      <div class="emb" style="width:32px;height:32px"><i style="inset:8px;${embCss(G.emblem)}"></i></div>
-      <div class="name">${esc(G.studio || "Студия")}</div>
-      <div class="stat">Год <b>${esc(when(G.year, G.month))}</b></div>
-      <div class="stat">Касса <b>${money(G.cash)}</b></div>
-      <div class="stat">Проект <b>${esc(G.p?.title || "—")}</b></div>
-      <div class="stat">Команда <b>${G.head}</b></div>
-      <div class="stat">Рейтинг <b>№${rank()}</b></div>
-      <button class="chip" data-act="opensave">Сохранить</button>
-    </header>`;
-  }
-  function embCss(id) {
-    const m = { mark: "inset:6px", split: "left:0;top:0;bottom:0;width:50%", ring: "inset:6px;border-radius:50%;background:transparent;border:3px solid var(--acc)", bar: "left:4px;right:4px;top:50%;height:6px;margin-top:-3px", twin: "left:6px;top:6px;width:10px;height:10px", spike: "left:50%;top:4px;width:6px;height:24px;margin-left:-3px", fold: "inset:8px;transform:rotate(45deg)", orbit: "inset:8px;border-radius:50%;background:transparent;border:2px solid var(--acc)" };
-    return m[id] || m.mark;
-  }
-  function newsHtml() {
-    return G.news.slice(0, 10).map((n) => `<div class="news-item"><time>${n.y}${n.tone === "rival" ? " · соперник" : n.tone === "good" ? " · плюс" : n.tone === "bad" ? " · минус" : ""}</time>${esc(n.text)}</div>`).join("");
-  }
-  function coverBox(title, g, s, style) {
-    return `<div class="cover"><span class="blob"></span><span class="kicker">${esc(GENRES[g].name)} · ${esc(SETTINGS[s])}</span><div class="t">${esc(title)}</div></div>`;
-  }
-
-  function view() {
-    const d = G.draft;
-    if (G.phase === "title") {
-      const slots = slotList();
-      const can = G.studio && G.phase !== "title";
-      const saved = (() => { try { const p = JSON.parse(localStorage.getItem(SAVE) || "null"); return p && p.studio && p.phase !== "title" ? p : null; } catch (e) { return null; } })();
-      return `<main>
-        <p class="kicker">Симулятор игровой империи</p>
-        <h1>Tornados<br>Stars</h1>
-        <p class="lead">2024 год. Свой фонд, свой знак, своя сложность. Цель — обойти Rockstar, взять пять Игр года и собрать $50 млрд. Этот файл — полная игра. Его можно выложить как есть.</p>
-        <div class="row">
-          <button class="btn" data-act="new">Основать студию</button>
-          ${saved ? `<button class="btn ghost" data-act="cont">Продолжить · ${esc(saved.studio)}</button>` : ""}
-        </div>
-        <p class="kicker" style="margin-top:36px">Слоты</p>
-        ${[0,1,2,3].map((i) => `<button class="card" style="width:100%;margin-top:8px" data-act="loadslot" data-i="${i}" ${slots[i] ? "" : "disabled"}><b>Слот ${i + 1}</b><span>${slots[i] ? esc(slots[i].name) + " · " + slots[i].year : "пусто"}</span></button>`).join("")}
-      </main>`;
-    }
-    if (G.phase === "founding") {
-      return `<main>
-        <p class="kicker">Этап 1</p><h1>Создание студии</h1>
-        <label class="field">Название</label>
-        <input id="studio" type="text" maxlength="42" value="${esc(G.studio)}" placeholder="Например: Красный Контур" />
-        <label class="field">Стартовый фонд · <b style="color:var(--fg)">${money(d.cash || G.start)}</b></label>
-        <input id="cash" type="range" min="50000000" max="1000000000" step="10000000" value="${d.cash || G.start}" />
-        <p class="kicker" style="margin-top:22px">Офис</p>
-        <div class="grid2">${Object.keys(OFFICES).map((id) => `<button class="card ${d.office === id ? "on" : ""}" data-act="office" data-id="${id}"><b>${OFFICES[id].name}</b><span>${OFFICES[id].city}</span></button>`).join("")}</div>
-        <p class="kicker" style="margin-top:22px">Сложность</p>
-        <div class="grid2">${Object.keys(DIFF).map((id) => `<button class="card ${ (d.diff || "normal") === id ? "on" : ""}" data-act="diff" data-id="${id}"><b>${DIFF[id].name}</b><span>${DIFF[id].blurb}</span></button>`).join("")}</div>
-        <p class="kicker" style="margin-top:22px">Знак</p>
-        <div class="emblems">${["mark","split","ring","bar","twin","spike","fold","orbit"].map((id) => `<button class="emb ${(d.emblem || "mark") === id ? "on" : ""}" data-act="emb" data-id="${id}" aria-label="${id}"><i style="${embCss(id)}"></i></button>`).join("")}</div>
-        <div class="row"><button class="btn" data-act="to-culture" ${G.studio.trim().length >= 2 && d.office ? "" : "disabled"}>Дальше</button></div>
-      </main>`;
-    }
-    if (G.phase === "culture") {
-      return `<main><p class="kicker">Первые десять</p><h1>Какое ядро вы собираете?</h1>
-        <div class="grid2">
-          <button class="card" data-act="culture" data-id="tech"><b>Технологии</b><span>Меньше багов, крепче движок.</span></button>
-          <button class="card" data-act="culture" data-id="story"><b>История</b><span>Сценаристы. Критики это чувствуют.</span></button>
-          <button class="card" data-act="culture" data-id="craft"><b>Ремесло</b><span>Арт и анимация. Картинка держит.</span></button>
-        </div></main>`;
-    }
-    if (G.phase === "concept") {
-      const maxB = Math.max(5e7, Math.min(1e9, G.cash - 8e6));
-      const b = d.budget || Math.min(1.8e8, maxB);
-      return `<main>
-        <p class="kicker">Этап 2</p><h1>${G.catalog.length ? "Следующая игра" : "Первая игра"}</h1>
-        <label class="field">Название</label>
-        <input id="title" type="text" value="${esc(d.title || "")}" placeholder="Например: Тихий Дон 1919" />
-        <p class="kicker" style="margin-top:22px">Жанр</p>
-        <div class="grid2">${Object.keys(GENRES).map((id) => `<button class="card ${(d.genre || "openworld") === id ? "on" : ""}" data-act="genre" data-id="${id}"><b>${GENRES[id].name}</b></button>`).join("")}</div>
-        <p class="kicker" style="margin-top:22px">Сеттинг</p>
-        <div class="chips">${Object.keys(SETTINGS).map((id) => `<button class="chip ${(d.setting || "western") === id ? "on" : ""}" data-act="setting" data-id="${id}">${SETTINGS[id]}</button>`).join("")}</div>
-        <p class="kicker" style="margin-top:22px">Платформы</p>
-        <div class="chips">${[["pc","ПК"],["ps","PlayStation"],["xbox","Xbox"],["switch","Switch"]].map(([id,n]) => `<button class="chip ${(d.plats || ["pc","ps"]).includes(id) ? "on" : ""}" data-act="plat" data-id="${id}">${n}</button>`).join("")}</div>
-        <label class="field">Бюджет · <b style="color:var(--fg)">${money(b)}</b></label>
-        <input id="budget" type="range" min="50000000" max="${Math.floor(maxB)}" step="5000000" value="${b}" />
-        <p class="kicker" style="margin-top:22px">Обложка</p>
-        <div class="chips">${Object.keys(COVERS).map((id) => `<button class="chip ${(d.cover || "dust") === id ? "on" : ""}" data-act="cover" data-id="${id}">${COVERS[id]}</button>`).join("")}</div>
-        <div style="max-width:180px;margin-top:12px">${coverBox(d.title || "Игра", d.genre || "openworld", d.setting || "western", d.cover)}</div>
-        <div class="row"><button class="btn" data-act="green">Зелёный свет</button></div>
-      </main>`;
-    }
-    if (G.phase === "hiring" || G.phase === "casting") {
-      const isH = G.phase === "hiring";
-      const role = isH ? ui.role : ui.castRole;
-      const map = isH ? ROLES : CAST;
-      const selected = isH ? G.p.lead[role] : G.p.cast[role];
-      const people = PEOPLE.filter((p) => p.role === role);
-      return `<main>
-        <p class="kicker">${isH ? "Этап 3" : "Этап 4"}</p>
-        <h1>${isH ? "Лид-команда" : "Каст"}</h1>
-        <p class="lead">${isH ? "Вестерн-директор в хорроре теряет навык (97 → 91). Три раза в чужом жанре — привыкает. У соперника — выкуп." : "Один человек — одна роль. Имена не дублируются."}</p>
-        <div class="tabs">${Object.keys(map).map((r) => `<button class="chip ${role === r ? "on" : ""}" data-act="tab" data-id="${r}">${map[r]}${(isH ? G.p.lead[r] : G.p.cast[r]) ? " · да" : r === "ai" ? " · опц." : ""}</button>`).join("")}</div>
-        <div style="display:grid;gap:8px;margin-top:12px">${people.map((p) => {
-          const buy = G.status[p.id] === "rival";
-          const cost = costOf(p, G.office, buy);
-          const times = timesFit(G, p.id, G.p.genre);
-          const h = hint(p, G.p.genre, G.p.setting, times);
-          const locked = p.demand > G.p.budget || (buy && cost > G.cash);
-          return `<button class="person ${selected === p.id ? "on" : ""} ${h.includes("Не его") ? "warn" : ""}" data-act="pick" data-id="${p.id}" ${locked ? "disabled" : ""}>
-            <b>${esc(p.name)}</b> <span style="color:var(--muted);font-size:12px">${esc(p.from)}</span>
-            <span>${money(cost)} · навык ${p.skill}${buy ? " · выкуп" : ""}${times ? " · " + times + "× этот жанр" : ""}</span>
-            <span>${esc(h)}</span>
-          </button>`;
-        }).join("")}</div>
-        <div class="row"><button class="btn" data-act="${isH ? "okhire" : "okcast"}">${isH ? "Подтвердить лидов" : "Подтвердить каст"}</button></div>
-      </main>`;
-    }
-    if (G.phase === "development") {
-      const ev = G.event;
-      return `<main>
-        <p class="kicker">Этап 5 · ${esc(when(G.year, G.month))}</p>
-        <h1>${esc(G.p.title)}</h1>
-        <div class="stats">
-          <div class="statbox"><i>Прогресс</i><b>${Math.round(G.p.progress)}%</b></div>
-          <div class="statbox"><i>Баги</i><b>${Math.round(G.p.bugs)}</b></div>
-          <div class="statbox"><i>Мораль</i><b>${Math.round(G.p.morale)}</b></div>
-          <div class="statbox"><i>Хайп</i><b>${Math.round(G.p.hype)}</b></div>
-        </div>
-        <div class="bar"><i style="width:${Math.min(100, G.p.progress)}%"></i></div>
-        ${G.flash ? `<p class="flash">${esc(G.flash)}</p>` : ""}
-        ${ev ? `<h2 class="serif" style="margin-top:28px">${esc(ev.title)}</h2><p class="lead">${esc(ev.body)}</p><div style="display:grid;gap:8px;margin-top:16px">${ev.choices.map((c, i) => `<button class="choice" data-act="ev" data-id="${c.id}"><span class="num">${i + 1}</span><span><b>${esc(c.l)}</b><span style="display:block;color:var(--muted);font-size:12px">${esc(c.h)}</span></span></button>`).join("")}</div>` : "<p class='lead'>Сборка идёт…</p>"}
-        ${G.chatter.length ? `<div class="chat"><p class="kicker">Внутренний чат</p>${G.chatter.slice(0, 6).map((c) => `<p><span class="who">${esc(c.who)}</span><br>${esc(c.text)}</p>`).join("")}</div>` : ""}
-      </main>`;
-    }
-    if (G.phase === "marketing") {
-      const ch = ui.channels;
-      const chCost = CHANNELS.filter((c) => ch.includes(c.id)).reduce((s, c) => s + c.cost, 0);
-      const b = d.mkt != null ? d.mkt : Math.min(4e7, G.cash);
-      return `<main>
-        <p class="kicker">Этап 6</p><h1>Маркетинг</h1>
-        <p class="lead">«${esc(G.p.title)}» на золоте. Теперь — сколько шума вы купите.</p>
-        <label class="field">Бюджет кампании · <b style="color:var(--fg)">${money(b)}</b></label>
-        <input id="mkt" type="range" min="0" max="${Math.max(0, G.cash)}" step="1000000" value="${b}" />
-        <div class="chips" style="margin-top:16px">${CHANNELS.map((c) => `<button class="chip ${ch.includes(c.id) ? "on" : ""}" data-act="ch" data-id="${c.id}">${c.name} · ${money(c.cost)}</button>`).join("")}</div>
-        <p class="lead" style="margin-top:12px">Каналы: ${money(chCost)}. Касса: ${money(G.cash)}.</p>
-        <div class="row"><button class="btn" data-act="launch">Релиз</button></div>
-      </main>`;
-    }
-    if (G.phase === "release") {
-      const r = G.release, g = G.catalog[0];
-      const ddef = DIFF[G.difficulty];
-      const label = Math.min(r.critics, r.players) >= ddef.goty ? "Игра года" : Math.min(r.critics, r.players) === 89 ? "Почти GOTY" : Math.min(r.critics, r.players) >= 80 ? "Хорошая игра" : Math.min(r.critics, r.players) >= 70 ? "Средняя" : "Провал";
-      return `<main>
-        <p class="kicker">Этап 7 · Релиз</p><h1>${esc(g.title)}</h1>
-        <div style="max-width:180px;margin-bottom:16px">${coverBox(g.title, g.genre, g.setting)}</div>
-        <div class="stats">
-          <div class="statbox"><i>Критики</i><div class="score ${r.critics >= 90 ? "ok" : r.critics < 70 ? "bad" : ""}">${r.critics}</div></div>
-          <div class="statbox"><i>Игроки</i><div class="score ${r.players >= 90 ? "ok" : r.players < 70 ? "bad" : ""}">${r.players}</div></div>
-        </div>
-        <p class="lead">${label}${r.goty ? " · Игра года" : ""}</p>
-        <p>Копии ${units(r.units)} · Выручка ${money(r.revenue)} · <span class="${r.profit >= 0 ? "ok" : "bad"}">${money(r.profit)}</span> · №${r.rankBefore} → №${r.rankAfter}</p>
-        ${r.quotes.map((q) => `<blockquote class="quote"><p>«${esc(q.t)}»</p><footer>${esc(q.s)}</footer></blockquote>`).join("")}
-        <div class="row">
-          <button class="btn" data-act="dlc" ${G.cash < 18e6 ? "disabled" : ""}>Дополнение · $18 млн</button>
-          <button class="btn ghost" data-act="hub">К студии</button>
-        </div>
-      </main>`;
-    }
-    if (G.phase === "hub") {
-      const b = board();
-      return `<main>
-        <p class="kicker">Студия</p><h1>${esc(G.studio)}</h1>
-        ${G.flash ? `<p class="flash">${esc(G.flash)}</p>` : ""}
-        <p class="lead">${when(G.year, G.month)} · ${DIFF[G.difficulty].name} · касса ${money(G.cash)} · Игр года ${G.goty}/5 · выручка ${money(G.lifeRev)} / $50 млрд</p>
-        <p class="kicker" style="margin-top:28px">Рейтинг студий</p>
-        <div class="list">${b.map((s, i) => `<div class="${s.you ? "you" : ""}"><span>№${i + 1} ${esc(s.name)}</span>${s.you ? "<span style='color:var(--acc)'>вы</span>" : ""}</div>`).join("")}</div>
-        <p class="lead" style="margin-top:12px">${G.beat ? "Вы обошли Rockstar. Они это знают." : "Сейчас вы №" + rank() + ". Rockstar всё ещё впереди — или рядом."}</p>
-        <p class="kicker" style="margin-top:28px">Почта</p>
-        ${G.mail.length ? G.mail.slice(0, 5).map((m, i) => `<button class="card" style="width:100%;margin-top:8px" data-act="mail" data-i="${i}"><b>${esc(m.title)}</b><span>${esc(m.from)}${m.read ? "" : " · новое"}</span>${m.read ? "<span>" + esc(m.body) + "</span>" : ""}</button>`).join("") : "<p class='lead'>Пусто.</p>"}
-        <p class="kicker" style="margin-top:28px">Каталог</p>
-        ${G.catalog.map((g) => `<div class="card" style="margin-top:8px;display:flex;gap:12px">${coverBox(g.title, g.genre, g.setting)}<div><b>${esc(g.title)}</b><span>${g.year} · ${GENRES[g.genre].name} · ${g.critics}/${g.players}${g.goty ? " · GOTY" : ""} · ${units(g.units)}</span></div></div>`).join("")}
-        <div class="row"><button class="btn" data-act="next">Новая игра</button><button class="btn ghost" data-act="new">Новая студия</button></div>
-      </main>`;
-    }
-    if (G.phase === "bankrupt") {
-      return `<main><p class="kicker">Конец</p><h1>Банкротство</h1><p class="lead">${esc(G.studio)} больше не платит зарплаты.</p><div class="row"><button class="btn" data-act="new">Основать заново</button></div></main>`;
-    }
-    if (G.phase === "victory") {
-      return `<main><p class="kicker">Империя</p><h1>Вы первые</h1><p class="lead">Пять Игр года. ${money(G.lifeRev)} выручки. ${esc(G.studio)} — студия №1.</p><div class="row"><button class="btn" data-act="hub">Продолжить империю</button></div></main>`;
-    }
-    return `<main><p>…</p></main>`;
-  }
-
-  function render() {
-    const showNews = G.phase !== "title";
-    document.getElementById("app").innerHTML = hud() + `<div class="wrap">${view()}${showNews ? `<aside class="news"><p class="kicker">Мир</p>${newsHtml()}</aside>` : ""}</div>${showNews ? `<details class="mob-news"><summary>Новости мира</summary>${newsHtml()}</details>` : ""}`;
-    bind();
-  }
-
-  function readDraftInputs() {
-    const st = document.getElementById("studio");
-    const cash = document.getElementById("cash");
-    const title = document.getElementById("title");
-    const budget = document.getElementById("budget");
-    const mkt = document.getElementById("mkt");
-    if (st) G.studio = st.value.slice(0, 42);
-    if (cash) G.draft.cash = Number(cash.value);
-    if (title) G.draft.title = title.value;
-    if (budget) G.draft.budget = Number(budget.value);
-    if (mkt) G.draft.mkt = Number(mkt.value);
-  }
-
-  function bind() {
-    document.querySelectorAll("[data-act]").forEach((el) => {
-      el.addEventListener("click", () => {
-        readDraftInputs();
-        const act = el.getAttribute("data-act");
-        const id = el.getAttribute("data-id");
-        if (act === "new") { G = newGame(); G.phase = "founding"; G.draft = { cash: 350000000, diff: "normal", emblem: "mark", genre: "openworld", setting: "western", plats: ["pc", "ps"], cover: "dust" }; }
-        if (act === "cont") { load(); }
-        if (act === "loadslot") loadSlot(Number(el.getAttribute("data-i")));
-        if (act === "office") G.draft.office = id;
-        if (act === "diff") G.draft.diff = id;
-        if (act === "emb") G.draft.emblem = id;
-        if (act === "to-culture") {
-          if (G.studio.trim().length < 2 || !G.draft.office) return;
-          G.office = G.draft.office;
-          G.cash = G.draft.cash || 350000000;
-          G.start = G.cash;
-          G.difficulty = G.draft.diff || "normal";
-          G.emblem = G.draft.emblem || "mark";
-          G.phase = "culture";
-        }
-        if (act === "culture") { G.culture = id; G.head = 10; G.phase = "concept"; }
-        if (act === "genre") G.draft.genre = id;
-        if (act === "setting") G.draft.setting = id;
-        if (act === "plat") {
-          const p = G.draft.plats || ["pc", "ps"];
-          G.draft.plats = p.includes(id) ? (p.filter((x) => x !== id).length ? p.filter((x) => x !== id) : p) : p.concat(id);
-        }
-        if (act === "cover") G.draft.cover = id;
-        if (act === "green") {
-          const title = (G.draft.title || "").trim() || "Без названия";
-          const budget = G.draft.budget || 180000000;
-          if (budget > G.cash) return;
-          G.p = { title, genre: G.draft.genre || "openworld", setting: G.draft.setting || "western", budget, plats: G.draft.plats || ["pc", "ps"], lead: {}, cast: {}, headcount: 240, progress: 0, bugs: G.culture === "tech" ? 6 : 10, morale: 72, polish: 0, hype: 4, leak: 0, q: 0, months: 0, target: budget >= 320e6 ? 54 : budget >= 140e6 ? 36 : 24, meme: 0, stream: 0, cover: G.draft.cover || "dust" };
-          G.head = 240; G.phase = "hiring";
-        }
-        if (act === "tab") { if (G.phase === "hiring") ui.role = id; else ui.castRole = id; }
-        if (act === "pick") {
-          if (G.phase === "hiring") G.p.lead[ui.role] = id;
-          else G.p.cast[ui.castRole] = id;
-          G.status[id] = "hired";
-        }
-        if (act === "okhire") {
-          const need = ["director", "cto", "narrative", "art", "composer", "design"];
-          if (need.some((r) => !G.p.lead[r])) { flash(G, "Нужны все лиды, кроме ИИ."); render(); return; }
-          let cost = 0;
-          Object.values(G.p.lead).forEach((pid) => { const t = BY[pid]; if (t) cost += costOf(t, G.office, G.status[pid] === "rival"); });
-          if (cost > G.cash) { flash(G, "Не хватает кассы на контракты."); render(); return; }
-          G.cash -= cost;
-          markFit(Object.values(G.p.lead));
-          G.phase = "casting";
-        }
-        if (act === "okcast") {
-          const need = ["lead", "heroine", "antagonist", "mentor"];
-          if (need.some((r) => !G.p.cast[r])) { flash(G, "Нужен полный каст."); render(); return; }
-          const names = Object.values(G.p.cast).map((id) => BY[id]?.name);
-          if (new Set(names).size !== names.length) { flash(G, "Один актёр — одна роль."); render(); return; }
-          let cost = 0;
-          Object.values(G.p.cast).forEach((pid) => { const t = BY[pid]; if (t) cost += costOf(t, G.office, G.status[pid] === "rival"); });
-          if (cost > G.cash) { flash(G, "Не хватает кассы на каст."); render(); return; }
-          G.cash -= cost;
-          markFit(Object.values(G.p.cast));
-          G.phase = "development";
-          present(pickEvent());
-          chatter(G, BY[G.p.lead.director]?.name || "Режиссёр", "Первый день продакшена «" + G.p.title + "».");
-        }
-        if (act === "ev") chooseEvent(id);
-        if (act === "ch") {
-          ui.channels = ui.channels.includes(id) ? ui.channels.filter((x) => x !== id) : ui.channels.concat(id);
-        }
-        if (act === "launch") {
-          const b = G.draft.mkt != null ? G.draft.mkt : Math.min(4e7, G.cash);
-          const extra = CHANNELS.filter((c) => ui.channels.includes(c.id)).reduce((s, c) => s + c.cost, 0);
-          const spend = Math.min(G.cash, b + extra);
-          G.cash -= spend; G.mkt = spend;
-          ui.channels.forEach((cid) => { const c = CHANNELS.find((x) => x.id === cid); if (c) G.p.hype += c.hype; });
-          applyRelease(simulate());
-        }
-        if (act === "dlc") {
-          G.cash -= 18e6;
-          const extra = Math.round((G.catalog[0].revenue || 0) * (G.catalog[0].players >= 80 ? .22 : .12) * (.85 + Math.random() * .3));
-          G.cash += extra; G.lifeRev += extra; G.catalog[0].dlc = extra;
-          flash(G, "Дополнение принесло " + money(extra) + ".");
-          G.phase = "hub"; releaseTalent();
-        }
-        if (act === "hub") { G.phase = "hub"; releaseTalent(); G.flash = G.flash; }
-        if (act === "next") { G.phase = "concept"; G.p = null; G.release = null; G.used = []; G.draft = { genre: "openworld", setting: "western", plats: ["pc", "ps"], cover: "dust" }; }
-        if (act === "mail") { G.mail[Number(el.getAttribute("data-i"))].read = true; }
-        if (act === "opensave") {
-          const i = Number(prompt("Слот 1–4", "1"));
-          if (i >= 1 && i <= 4) writeSlot(i - 1);
-        }
-        persist();
-        render();
-      });
-    });
-    ["studio", "cash", "title", "budget", "mkt"].forEach((id) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.addEventListener("input", () => {
-        readDraftInputs();
-        const lab = el.previousElementSibling;
-        const b = lab && lab.querySelector && lab.querySelector("b");
-        if (b && (id === "cash" || id === "budget" || id === "mkt")) b.textContent = money(Number(el.value));
-      });
-    });
-    window.onkeydown = (e) => {
-      if (G.phase !== "development" || !G.event) return;
-      const n = Number(e.key);
-      if (n >= 1 && n <= G.event.choices.length) chooseEvent(G.event.choices[n - 1].id);
-    };
-  }
-
-  load();
-  if (G.phase !== "title" && !G.studio) G = newGame();
+async function send(text){
+  text = (text || '').trim();
+  if(!text || busy) return;
+  if(!key){ $('dlg').showModal(); return; }
+  busy = true; $('send').disabled = true; $('inp').value = ''; resize();
+  msgs.push({role: 'user', text}); store.set('msgs', msgs.slice(-30));
   render();
-})();
-  </script>
+  const th = add('ai think', 'Думаю…');
+  try{
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'x-goog-api-key': key},
+      body: JSON.stringify({
+        systemInstruction: {parts: [{text: SYS}]},
+        contents: msgs.slice(-20).map(m => ({role: m.role === 'user' ? 'user' : 'model', parts: [{text: m.text}]}))
+      })
+    });
+    const data = await r.json();
+    if(!r.ok) throw new Error((data.error && data.error.message) || ('Ошибка ' + r.status));
+    const out = ((data.candidates || [])[0] || {}).content;
+    const reply = out && out.parts ? out.parts.map(p => p.text || '').join('') : '';
+    if(!reply) throw new Error('Пустой ответ. Попробуйте переформулировать.');
+    msgs.push({role: 'model', text: reply}); store.set('msgs', msgs.slice(-30));
+    render();
+  }catch(e){
+    th.className = 'msg ai err';
+    th.textContent = 'Не получилось: ' + e.message + '. Проверьте ключ и название модели в настройках.';
+    msgs.pop(); store.set('msgs', msgs.slice(-30));
+  }
+  busy = false; $('send').disabled = false;
+}
+
+function resize(){ const t = $('inp'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; }
+$('inp').addEventListener('input', resize);
+$('form').addEventListener('submit', e => { e.preventDefault(); send($('inp').value); });
+$('gear').onclick = () => { $('key').value = key; $('model').value = model; $('dlg').showModal(); };
+$('save').onclick = () => {
+  key = $('key').value.trim(); model = $('model').value.trim() || 'gemini-3.5-flash';
+  store.set('key', key); store.set('model', model); $('dlg').close();
+};
+$('clear').onclick = () => { msgs = []; store.set('msgs', msgs); $('dlg').close(); render(); };
+render();
+if(!key) setTimeout(() => $('dlg').showModal(), 300);
+</script>
 </body>
 </html>
