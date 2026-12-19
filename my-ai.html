@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>SamAI</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SamAI">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#EEF1F6">
+<style>
+:root{--bg:#EAF3F3;--card:#fff;--ink:#0F2A33;--mute:#5F7A82;--line:#D3E3E4;--acc:#0E8F8A;--accink:#fff;--hot:#FF6B4A;--mark:#FFE27A;--err:#C8302F;--shadow:0 1px 2px rgba(15,42,51,.06),0 10px 28px -14px rgba(15,42,51,.3);--serif:ui-serif,"New York",Georgia,serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0A1A1F;--card:#12292F;--ink:#E6F2F2;--mute:#8AA7AE;--line:#1E3A42;--acc:#3CC4BC;--accink:#04201F;--hot:#FF8466;--mark:#7A6A14;--err:#FF7C7B;--shadow:0 1px 2px rgba(0,0,0,.3),0 10px 28px -14px rgba(0,0,0,.6)}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.45 ui-rounded,-apple-system,system-ui,sans-serif;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 8px}
+.brand{display:flex;align-items:center;gap:10px}
+header h1{font:600 21px/1.1 var(--serif);margin:0}
+header small{display:block;font-size:12px;color:var(--mute)}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.icon{width:42px;height:42px;border-radius:50%;background:var(--card);box-shadow:var(--shadow);font-size:20px}
+.orb{position:relative;width:88px;height:88px;border-radius:50%;background:radial-gradient(circle at 30% 25%,#9BF0E8 0,var(--acc) 40%,#08595D 100%);box-shadow:0 18px 40px -14px var(--acc);animation:float 5s ease-in-out infinite}
+.orb::after{content:"";position:absolute;width:22%;height:22%;border-radius:50%;background:var(--hot);right:-3%;top:14%;box-shadow:0 0 0 3px var(--bg)}
+.orb.sm{width:36px;height:36px;animation:none;box-shadow:0 6px 14px -6px var(--acc)}
+@keyframes float{50%{transform:translateY(-7px)}}
+@keyframes pulse{50%{opacity:.4}}
+@media (prefers-reduced-motion:reduce){.orb,.think{animation:none!important}}
+#list{flex:1;overflow-y:auto;padding:12px 16px 16px;display:flex;flex-direction:column;gap:14px;-webkit-overflow-scrolling:touch}
+.empty{margin:auto;width:100%;max-width:380px;text-align:center}
+.empty .orb{margin:0 auto 22px}
+.empty h2{font:600 30px/1.15 var(--serif);margin:0 0 6px}
+.empty p{margin:0 0 22px;color:var(--mute)}
+.chips{display:flex;flex-direction:column;gap:10px;text-align:left}
+.chip{display:flex;align-items:center;gap:12px;background:var(--card);box-shadow:var(--shadow);border-radius:16px;padding:13px 16px;font-size:16px}
+.chip i{font-style:normal;font-size:22px;width:30px;text-align:center}
+.msg{max-width:90%;padding:11px 15px;border-radius:20px;white-space:pre-wrap;word-wrap:break-word}
+.me{align-self:flex-end;background:var(--acc);color:var(--accink);border-bottom-right-radius:6px}
+.ai{align-self:flex-start;background:var(--card);box-shadow:var(--shadow);border-bottom-left-radius:6px;white-space:normal}
+.ai.err{color:var(--err)}
+.ai.think{color:var(--mute);animation:pulse 1.4s ease-in-out infinite}
+.ai p{margin:0 0 .6em}.ai p:last-child{margin-bottom:0}
+.ai strong{font-weight:700;border-radius:3px;background:linear-gradient(transparent 55%,var(--mark) 0)}
+.ai h4{margin:.2em 0 .45em;font:600 1.12em/1.25 var(--serif)}
+.ai ul,.ai ol{margin:0 0 .6em;padding-left:1.3em}.ai li{margin:.2em 0}.ai li::marker{color:var(--acc);font-weight:700}
+.ai hr{border:0;border-top:1px dashed var(--line);margin:.8em 0}
+.ai code{font:.9em ui-monospace,Menlo,monospace;background:var(--bg);padding:1px 6px;border-radius:6px}
+.me img{display:block;max-width:100%;max-height:220px;border-radius:14px;margin-bottom:6px}
+.game{display:flex;align-items:center;gap:12px;align-self:flex-start;width:min(90%,370px);background:var(--card);box-shadow:var(--shadow);border-radius:20px;padding:12px}
+.gi{width:48px;height:48px;border-radius:14px;background:var(--bg);display:grid;place-items:center;font-size:24px}
+.game .t{flex:1;font:600 17px/1.2 var(--serif)}
+.game .t small{display:block;font:400 13px ui-rounded,system-ui;color:var(--mute);margin-top:2px}
+.play{background:var(--hot);color:#fff;border-radius:999px;padding:10px 18px;font-weight:700}
+#prev{display:none;padding:6px 18px 0;align-items:center;gap:10px}
+#prev.on{display:flex}
+#prev img{height:64px;border-radius:12px;box-shadow:var(--shadow)}
+#prev button{width:28px;height:28px;border-radius:50%;background:var(--card);box-shadow:var(--shadow)}
+form{display:flex;align-items:flex-end;gap:4px;margin:8px 12px calc(10px + env(safe-area-inset-bottom));padding:6px;border-radius:30px;background:var(--card);box-shadow:var(--shadow)}
+textarea{flex:1;resize:none;max-height:140px;border:0;background:transparent;color:var(--ink);padding:10px 6px;font:inherit;outline:none}
+#attach{width:42px;height:42px;border-radius:50%;font-size:21px}
+#send{width:42px;height:42px;border-radius:50%;background:var(--acc);color:var(--accink);font-size:21px;font-weight:700}
+#send:disabled{opacity:.35}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+dialog{border:0;border-radius:26px;padding:22px;width:min(92vw,420px);background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(5,20,25,.5)}
+dialog h2{margin:0 0 6px;font:600 24px var(--serif)}
+label{display:block;font-size:14px;color:var(--mute);margin:14px 0 5px}
+input{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:14px;padding:12px 14px;font:inherit}
+.row{display:flex;gap:8px;margin-top:20px}
+.row button{flex:1;padding:12px;border-radius:999px;border:1px solid var(--line)}
+.row .main{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:700}
+.hint{font-size:13px;color:var(--mute);margin-top:10px}
+#over{position:fixed;inset:0;background:#000;z-index:10;display:none}
+#over.on{display:block}
+#over iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+#close{position:absolute;top:calc(env(safe-area-inset-top) + 8px);left:10px;z-index:11;background:rgba(10,26,31,.78);color:#fff;border-radius:999px;padding:9px 16px;font-weight:600}
+</style>
+</head>
+<body>
+<header><div class="brand"><i class="orb sm"></i><div><h1>SamAI</h1><small id="sub"></small></div></div><button class="icon" id="gear" aria-label="Настройки">⚙︎</button></header>
+<div id="list"></div>
+<div id="prev"><img id="pimg" alt=""><button type="button" id="pdel" aria-label="Убрать фото">✕</button></div>
+<form id="form"><button type="button" id="attach" aria-label="Добавить фото">📷</button><input id="file" type="file" accept="image/*" hidden><textarea id="inp" rows="1" placeholder="Спросите о чём угодно"></textarea><button id="send" aria-label="Отправить">↑</button></form>
+
+<dialog id="dlg">
+  <h2>Настройки</h2>
+  <label for="key">Ключ Gemini API</label>
+  <input id="key" type="password" autocomplete="off" placeholder="AIza…">
+  <label for="model">Модель</label>
+  <input id="model" type="text" autocomplete="off">
+  <div class="hint">Ключ хранится только на этом телефоне. Модель можно поменять, если Google переименует её.</div>
+  <div class="row"><button id="clear">Новый чат</button><button class="main" id="save">Сохранить</button></div>
+</dialog>
+
+<div id="over"><button id="close">Закрыть игру</button><iframe id="frame" sandbox="allow-scripts allow-modals allow-pointer-lock"></iframe></div>
+
+<script>
+const SYS = "Ты дружелюбный помощник, отвечаешь по-русски простым языком. Важное (правила, определения, формулы, итоговый ответ) выделяй **жирным**. Шаги пиши нумерованным списком. Не используй LaTeX и знаки $: формулы и обозначения пиши обычными символами (∠A, △ABC, AB², √9, ×, ÷). Если прислали фото с заданием, прочитай его и объясни решение по шагам. Когда просят создать игру или приложение, пиши его одним готовым HTML-файлом: весь CSS и JS внутри, без внешних библиотек и картинок по ссылкам. Игра должна работать на телефоне: управление касаниями, viewport width=device-width, на весь экран. Отдавай код одним блоком ```html, а перед ним коротко напиши, что сделано и как играть. Если просят изменить игру, присылай полный обновлённый файл.";
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+};
+let key = store.get('key', '');
+let model = store.get('model', 'gemini-3.5-flash');
+let msgs = store.get('msgs', []);
+let busy = false, pending = null;
+
+function split(text){
+  let m = text.match(/```html\s*([\s\S]*?)```/i) || text.match(/```html\s*([\s\S]*)$/i);
+  if(!m) return {text: text.trim(), html: null};
+  return {text: text.replace(m[0], '').trim(), html: m[1].trim()};
+}
+function add(cls, text){ const d = document.createElement('div'); d.className = 'msg ' + cls; d.textContent = text; $('list').appendChild(d); scroll(); return d; }
+function persist(){ store.set('msgs', msgs.slice(-30).map(m => ({role: m.role, text: m.text, photo: !!(m.img || m.photo)}))); }
+const TEX = {'\\angle':'∠','\\triangle':'△','\\cdot':'·','\\times':'×','\\div':'÷','\\circ':'°','\\neq':'≠','\\ne':'≠','\\leq':'≤','\\le':'≤','\\geq':'≥','\\ge':'≥','\\approx':'≈','\\pi':'π','\\Rightarrow':'⇒','\\rightarrow':'→','\\to':'→','\\parallel':'∥','\\perp':'⊥','\\cong':'≅','\\sim':'∼','\\alpha':'α','\\beta':'β','\\gamma':'γ','\\infty':'∞'};
+function tex(s){
+  s = s.replace(/\$(?![\s\d])([^$\n]*?[^\s$])\$/g, (m, x) => x);
+  s = s.replace(/\\text\{([^}]*)\}/g, '$1').replace(/\\sqrt\{([^}]*)\}/g, '√($1)').replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '($1)/($2)');
+  s = s.replace(/\\[a-zA-Z]+/g, c => TEX[c] || '');
+  return s.replace(/\^\{?2\}?(?!\d)/g, '²').replace(/\^\{?3\}?(?!\d)/g, '³');
+}
+function esc(s){ return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function inl(s){
+  return esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*])\*([^*\s][^*]*?)\*(?!\*)/g, '$1<em>$2</em>');
+}
+function md(text){
+  const lines = tex(text).split('\n'); let out = '', list = null, para = [];
+  const flushP = () => { if(para.length){ out += '<p>' + para.map(inl).join('<br>') + '</p>'; para = []; } };
+  const closeL = () => { if(list){ out += '</' + list + '>'; list = null; } };
+  for(const raw of lines){
+    const ln = raw.trim(); let m;
+    if(!ln){ flushP(); closeL(); }
+    else if(/^(-{3,}|\*{3,}|_{3,})$/.test(ln)){ flushP(); closeL(); out += '<hr>'; }
+    else if((m = ln.match(/^#{1,6}\s+(.*)$/))){ flushP(); closeL(); out += '<h4>' + inl(m[1]) + '</h4>'; }
+    else if((m = ln.match(/^[*\-•]\s+(.*)$/))){ flushP(); if(list !== 'ul'){ closeL(); out += '<ul>'; list = 'ul'; } out += '<li>' + inl(m[1]) + '</li>'; }
+    else if((m = ln.match(/^(\d+)[.)]\s+(.*)$/))){ flushP(); if(list !== 'ol'){ closeL(); out += '<ol start="' + m[1] + '">'; list = 'ol'; } out += '<li>' + inl(m[2]) + '</li>'; }
+    else { closeL(); para.push(ln); }
+  }
+  flushP(); closeL(); return out;
+}
+function addMe(m){
+  const d = document.createElement('div'); d.className = 'msg me';
+  if(m.img){ const i = document.createElement('img'); i.src = m.img; d.appendChild(i); }
+  else if(m.photo){ d.appendChild(document.createTextNode('📷 фото\n')); }
+  d.appendChild(document.createTextNode(m.text)); $('list').appendChild(d); scroll();
+}
+function addAI(text){ const d = document.createElement('div'); d.className = 'msg ai'; d.innerHTML = md(text); $('list').appendChild(d); scroll(); }
+function scroll(){ const l = $('list'); l.scrollTop = l.scrollHeight; }
+function addGame(html){
+  const d = document.createElement('div'); d.className = 'game';
+  const t = document.createElement('div'); t.className = 't'; t.textContent = 'Игра готова';
+  const s = document.createElement('small'); s.textContent = Math.round(html.length / 1024 * 10) / 10 + ' КБ'; t.appendChild(s);
+  const b = document.createElement('button'); b.className = 'play'; b.textContent = 'Играть';
+  b.onclick = () => openGame(html);
+  const g = document.createElement('div'); g.className = 'gi'; g.textContent = '🎮'; d.append(g, t, b); $('list').appendChild(d); scroll();
+}
+function openGame(html){ $('frame').srcdoc = html; $('over').classList.add('on'); }
+$('close').onclick = () => { $('over').classList.remove('on'); $('frame').srcdoc = ''; };
+
+function render(){
+  const l = $('list'); l.innerHTML = '';
+  if(!msgs.length){
+    const e = document.createElement('div'); e.className = 'empty';
+    e.innerHTML = '<div class="orb"></div><h2>Привет! Что сделаем?</h2><p>Спросите что угодно, пришлите фото задачи или попросите игру.</p>';
+    const c = document.createElement('div'); c.className = 'chips';
+    [['♟️', 'Создай игру шахматы'], ['🐍', 'Сделай игру змейка'], ['📐', 'Объясни признаки равенства треугольников'], ['📷', 'Решить задачу по фото']].forEach(([ic, q], n) => {
+      const b = document.createElement('button'); b.className = 'chip'; b.innerHTML = '<i>' + ic + '</i>'; b.appendChild(document.createTextNode(q));
+      b.onclick = () => n === 3 ? $('file').click() : send(q); c.appendChild(b);
+    });
+    e.appendChild(c); l.appendChild(e); return;
+  }
+  msgs.forEach(m => {
+    if(m.role === 'user') addMe(m);
+    else { const p = split(m.text); if(p.text) addAI(p.text); if(p.html) addGame(p.html); }
+  });
+}
+
+async function send(text){
+  text = (text || '').trim();
+  if((!text && !pending) || busy) return;
+  if(!key){ $('dlg').showModal(); return; }
+  if(!text) text = 'Помоги разобраться с этим фото.';
+  busy = true; $('send').disabled = true; $('inp').value = ''; resize();
+  msgs.push({role: 'user', text, img: pending}); pending = null; $('prev').classList.remove('on'); persist();
+  render();
+  const th = add('ai think', 'Думаю…');
+  try{
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'x-goog-api-key': key},
+      body: JSON.stringify({
+        systemInstruction: {parts: [{text: SYS}]},
+        contents: msgs.slice(-20).map(m => { const parts = [{text: m.text}]; if(m.img) parts.push({inlineData: {mimeType: 'image/jpeg', data: m.img.split(',')[1]}}); return {role: m.role === 'user' ? 'user' : 'model', parts}; })
+      })
+    });
+    const data = await r.json();
+    if(!r.ok) throw new Error((data.error && data.error.message) || ('Ошибка ' + r.status));
+    const out = ((data.candidates || [])[0] || {}).content;
+    const reply = out && out.parts ? out.parts.map(p => p.text || '').join('') : '';
+    if(!reply) throw new Error('Пустой ответ. Попробуйте переформулировать.');
+    msgs.push({role: 'model', text: reply}); persist();
+    render();
+  }catch(e){
+    th.className = 'msg ai err';
+    th.textContent = 'Не получилось: ' + e.message + '. Проверьте ключ и название модели в настройках.';
+    msgs.pop(); persist();
+  }
+  busy = false; $('send').disabled = false;
+}
+
+function resize(){ const t = $('inp'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; }
+$('inp').addEventListener('input', resize);
+$('form').addEventListener('submit', e => { e.preventDefault(); send($('inp').value); });
+$('gear').onclick = () => { $('key').value = key; $('model').value = model; $('dlg').showModal(); };
+$('save').onclick = () => {
+  key = $('key').value.trim(); model = $('model').value.trim() || 'gemini-3.5-flash';
+  store.set('key', key); store.set('model', model); setSub(); $('dlg').close();
+};
+$('clear').onclick = () => { msgs = []; store.set('msgs', msgs); $('dlg').close(); render(); };
+$('attach').onclick = () => $('file').click();
+$('file').onchange = e => {
+  const f = e.target.files[0]; e.target.value = ''; if(!f) return;
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = () => {
+    const k = Math.min(1, 1280 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    pending = c.toDataURL('image/jpeg', 0.85); URL.revokeObjectURL(url);
+    $('pimg').src = pending; $('prev').classList.add('on');
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); add('ai err', 'Не удалось открыть фото. Попробуйте другое.'); };
+  img.src = url;
+};
+$('pdel').onclick = () => { pending = null; $('prev').classList.remove('on'); };
+function setSub(){ $('sub').textContent = model; }
+setSub();
+render();
+if(!key) setTimeout(() => $('dlg').showModal(), 300);
+</script>
+</body>
+</html>
