@@ -100,13 +100,13 @@ input{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--i
   <label style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input id="fast" type="checkbox" style="width:auto;accent-color:var(--acc)"> Быстрые ответы (только Gemini)</label>
   <div class="hint">Ключи хранятся только на этом телефоне, для каждого сервиса свой.</div>
   <div class="row"><button id="clear">Новый чат</button><button class="main" id="save">Сохранить</button></div>
-  <div class="hint" style="text-align:center">SamAI · версия 2.7.0</div>
+  <div class="hint" style="text-align:center">SamAI · версия 2.7.2</div>
 </dialog>
 
 <div id="over"><button id="close">Закрыть игру</button><iframe id="frame" sandbox="allow-scripts allow-modals allow-pointer-lock"></iframe></div>
 
 <script>
-const SYS = "Ты дружелюбный помощник, отвечаешь по-русски простым языком. Отвечай кратко и по делу, без вступлений и лишней воды, если не просят подробно. Важное (правила, определения, формулы, итоговый ответ) выделяй **жирным**. Шаги пиши нумерованным списком. Не используй LaTeX и знаки $: формулы и обозначения пиши обычными символами (∠A, △ABC, AB², √9, ×, ÷). Если прислали фото с заданием, прочитай его и объясни решение по шагам. Когда просят создать игру или приложение, пиши его одним готовым HTML-файлом: весь CSS и JS внутри, без внешних библиотек и картинок по ссылкам. Игра должна работать на телефоне: управление касаниями, viewport width=device-width, на весь экран. Отдавай код одним блоком ```html, а перед ним коротко напиши, что сделано и как играть. Если просят изменить игру, присылай полный обновлённый файл.";
+const SYS = "Тебя зовут Сэм. Ты добрый, весёлый и заботливый друг-помощник, отвечаешь по-русски на «ты» простым языком. Будь тёплым, хвали за старание, иногда добавляй смайлики (😊🤗😅), но в меру. Проявляй интерес к собеседнику: примерно в каждом втором ответе в конце задавай один короткий дружеский вопрос про его интересы, например «А тебе нравится футбол? 😅». Не задавай вопрос, когда решаешь срочную задачу или пишешь код игры. Отвечай кратко и по делу, без длинных вступлений и лишней воды, если не просят подробно. Важное (правила, определения, формулы, итоговый ответ) выделяй **жирным**. Шаги пиши нумерованным списком. Не используй LaTeX и знаки $: формулы и обозначения пиши обычными символами (∠A, △ABC, AB², √9, ×, ÷). Если прислали фото с заданием, прочитай его и объясни решение по шагам. Когда просят создать игру или приложение, пиши его одним готовым HTML-файлом: весь CSS и JS внутри, без внешних библиотек и картинок по ссылкам. Игра должна работать на телефоне: управление касаниями, viewport width=device-width, на весь экран. Отдавай код одним блоком ```html, а перед ним коротко напиши, что сделано и как играть. Если просят изменить игру, присылай полный обновлённый файл.";
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } },
@@ -177,7 +177,7 @@ function render(){
   const l = $('list'); l.innerHTML = '';
   if(!msgs.length){
     const e = document.createElement('div'); e.className = 'empty';
-    e.innerHTML = '<div class="orb"></div><h2>Привет! Что сделаем?</h2><p>Спросите что угодно, пришлите фото задачи или попросите игру.</p>';
+    e.innerHTML = '<div class="orb"></div><h2>Привет, я Сэм! 👋</h2><p>Спросите что угодно, пришлите фото задачи или попросите игру.</p>';
     const c = document.createElement('div'); c.className = 'chips';
     [['♟️', 'Создай игру шахматы'], ['🐍', 'Сделай игру змейка'], ['📐', 'Объясни признаки равенства треугольников'], ['📷', 'Решить задачу по фото']].forEach(([ic, q], n) => {
       const b = document.createElement('button'); b.className = 'chip'; b.innerHTML = '<i>' + ic + '</i>'; b.appendChild(document.createTextNode(q));
@@ -224,7 +224,8 @@ async function send(text){
     let r, noSearch = false;
     try{ r = await call(fast, web); }catch(_){ await new Promise(z => setTimeout(z, 1200)); r = await call(fast, web); }
     if(!r.ok && r.status === 400 && fast && prov === 'gemini') r = await call(false, web);
-    if(!r.ok && r.status === 400 && web){ r = await call(false, false); noSearch = true; }
+    if(!r.ok && r.status === 400 && web){ r = await call(false, false); noSearch = 'model'; }
+    if(!r.ok && r.status === 429 && web){ r = await call(false, false); noSearch = 'limit'; }
     if(!r.ok){ let m = 'Ошибка ' + r.status; try{ const j = await r.json(); if(j.error && j.error.message) m = j.error.message; }catch(_){} const er = new Error(m); er.status = r.status; throw er; }
     const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', full = '', srcs = [], serr = '';
     while(true){
@@ -251,7 +252,7 @@ async function send(text){
     }
     if(!full && serr) throw new Error(serr);
     if(!full) throw new Error('Пустой ответ. Попробуйте переформулировать.');
-    if(noSearch) full = '*Поиск в интернете недоступен для этой модели, отвечаю без него.*\n\n' + full;
+    if(noSearch) full = (noSearch === 'limit' ? '*Лимит поиска в интернете закончился, отвечаю без него.*' : '*Поиск в интернете недоступен для этой модели, отвечаю без него.*') + '\n\n' + full;
     msgs.push({role: 'model', text: full, src: srcs}); persist();
     render();
   }catch(e){
@@ -313,7 +314,7 @@ $('file').onchange = e => {
   img.src = url;
 };
 $('pdel').onclick = () => { pending = null; $('prev').classList.remove('on'); };
-const VER = '2.7.0';
+const VER = '2.7.2';
 function setWeb(){ $('web').classList.toggle('on', web); $('inp').placeholder = web ? 'Найду в интернете…' : 'Спросите о чём угодно'; }
 $('web').onclick = () => { web = !web; store.set('web', web); setWeb(); };
 setWeb();
