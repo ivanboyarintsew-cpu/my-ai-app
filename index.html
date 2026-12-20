@@ -92,6 +92,7 @@ input{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--i
   <label style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input id="fast" type="checkbox" style="width:auto;accent-color:var(--acc)"> Быстрые ответы (меньше раздумий)</label>
   <div class="hint">Ключ хранится только на этом телефоне. Модель можно поменять, если Google переименует её.</div>
   <div class="row"><button id="clear">Новый чат</button><button class="main" id="save">Сохранить</button></div>
+  <div class="hint" style="text-align:center">SamAI · версия 2.5.5</div>
 </dialog>
 
 <div id="over"><button id="close">Закрыть игру</button><iframe id="frame" sandbox="allow-scripts allow-modals allow-pointer-lock"></iframe></div>
@@ -187,21 +188,24 @@ async function send(text){
   msgs.push({role: 'user', text, img: pending}); pending = null; $('prev').classList.remove('on'); persist();
   render();
   const th = add('ai think', 'Думаю…');
+  const ctl = new AbortController(); let tick = Date.now();
+  const wd = setInterval(() => { if(Date.now() - tick > 60000) ctl.abort(); }, 4000);
   try{
     const contents = msgs.slice(-20).map(m => { const parts = [{text: m.text}]; if(m.img) parts.push({inlineData: {mimeType: 'image/jpeg', data: m.img.split(',')[1]}}); return {role: m.role === 'user' ? 'user' : 'model', parts}; });
     const call = f => {
       const body = {systemInstruction: {parts: [{text: SYS}]}, contents};
       if(f) body.generationConfig = {thinkingConfig: {thinkingLevel: 'low'}};
       return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':streamGenerateContent?alt=sse', {
-        method: 'POST', headers: {'Content-Type': 'application/json', 'x-goog-api-key': key}, body: JSON.stringify(body)
+        method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'x-goog-api-key': key}, body: JSON.stringify(body)
       });
     };
-    let r = await call(fast);
+    let r;
+    try{ r = await call(fast); }catch(_){ await new Promise(z => setTimeout(z, 1200)); r = await call(fast); }
     if(!r.ok && fast && r.status === 400) r = await call(false);
-    if(!r.ok){ let m = 'Ошибка ' + r.status; try{ const j = await r.json(); if(j.error && j.error.message) m = j.error.message; }catch(_){} throw new Error(m); }
+    if(!r.ok){ let m = 'Ошибка ' + r.status; try{ const j = await r.json(); if(j.error && j.error.message) m = j.error.message; }catch(_){} const er = new Error(m); er.status = r.status; throw er; }
     const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', full = '';
     while(true){
-      const {done, value} = await rd.read(); if(done) break;
+      const {done, value} = await rd.read(); tick = Date.now(); if(done) break;
       buf += dec.decode(value, {stream: true});
       const lines = buf.split('\n'); buf = lines.pop();
       for(const ln of lines){
@@ -219,10 +223,19 @@ async function send(text){
     render();
   }catch(e){
     th.className = 'msg ai err';
-    th.textContent = 'Не получилось: ' + e.message + '. Проверьте ключ и название модели в настройках.';
-    msgs.pop(); persist();
+    const st = e.status, t = String(e.message || ''); let msg;
+    if(st === 429 || /quota|exceeded/i.test(t)){ const w = t.match(/retry in (\d+)h(\d+)m/i); msg = 'Дневной лимит запросов закончился' + (w ? ' (вернётся примерно через ' + w[1] + ' ч ' + w[2] + ' мин)' : '') + '. Выберите другую модель в настройках ⚙︎ или попробуйте позже.'; }
+    else if(st === 503 || /overloaded|unavailable/i.test(t)) msg = 'Сервер Google сейчас перегружен. Отправьте сообщение ещё раз через минуту.';
+    else if(st === 404 || /not found/i.test(t)) msg = 'Такой модели нет. Проверьте название модели в настройках ⚙︎.';
+    else if(st === 401 || st === 403 || /api key/i.test(t)) msg = 'Ключ API не подошёл. Проверьте ключ в настройках ⚙︎.';
+    else if(e.name === 'AbortError') msg = 'Ответ завис, связь пропала. Отправьте ещё раз: текст и фото вернутся в поле.';
+    else if(!st) msg = 'Нет связи с Google. Проверьте интернет (и VPN) и отправьте ещё раз.';
+    else msg = 'Ошибка: ' + t;
+    th.textContent = msg;
+    const last = msgs.pop(); persist();
+    if(last && last.role === 'user'){ $('inp').value = last.text; pending = last.img || null; if(pending){ $('pimg').src = pending; $('prev').classList.add('on'); } resize(); }
   }
-  busy = false; $('send').disabled = false;
+  clearInterval(wd); busy = false; $('send').disabled = false;
 }
 
 function resize(){ const t = $('inp'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; }
@@ -249,7 +262,8 @@ $('file').onchange = e => {
   img.src = url;
 };
 $('pdel').onclick = () => { pending = null; $('prev').classList.remove('on'); };
-function setSub(){ $('sub').textContent = model; }
+const VER = '2.5.5';
+function setSub(){ $('sub').textContent = model + ' · v' + VER; }
 setSub();
 render();
 if(!key) setTimeout(() => $('dlg').showModal(), 300);
