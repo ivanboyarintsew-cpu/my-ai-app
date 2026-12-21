@@ -146,13 +146,15 @@ input{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--i
   <input id="base" type="url" autocomplete="off" placeholder="https://api.openai.com/v1">
   <label for="fmt" id="fmtl">Формат запросов</label>
   <select id="fmt"><option value="responses">Responses (с поиском в интернете)</option><option value="chat">Chat Completions (совместимый)</option></select>
+  <label for="maxtok" id="maxl">Макс. длина ответа (токены)</label>
+  <input id="maxtok" type="number" inputmode="numeric" min="256" step="256">
   <label for="mpick">Модель</label>
   <select id="mpick"></select>
   <input id="model" type="text" autocomplete="off" placeholder="название модели" style="margin-top:8px;display:none">
   <label style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input id="fast" type="checkbox" style="width:auto;accent-color:var(--acc)"> Быстрые ответы (только Gemini)</label>
   <div class="hint">Ключи хранятся только на этом телефоне, для каждого сервиса свой.</div>
   <div class="row"><button id="clear">Очистить чат</button><button class="main" id="save">Сохранить</button></div>
-  <div class="hint" style="text-align:center">SamAI · версия 2.9.5</div>
+  <div class="hint" style="text-align:center">SamAI · версия 2.9.6</div>
 </dialog>
 
 <button id="down" aria-label="Вниз">↓</button>
@@ -172,7 +174,7 @@ let prov = store.get('prov', 'gemini');
 let keys = Object.assign({gemini: store.get('key', ''), openai: ''}, store.get('keys', {}));
 let models = Object.assign({gemini: store.get('model', 'gemini-3.5-flash'), openai: 'gpt-6.1-terra'}, store.get('models', {}));
 let bases = Object.assign({openai: ''}, store.get('bases', {}));
-let fmt = store.get('fmt', 'responses');
+let fmt = store.get('fmt', 'responses'), maxTok = store.get('maxtok', 4000);
 let key = keys[prov], model = models[prov], sp = prov;
 const PRESETS = {gemini: ['gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash'], openai: ['gpt-6.3-astra', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-luna']};
 const PNAME = {gemini: 'Gemini', openai: 'OpenAI'};
@@ -311,7 +313,7 @@ async function send(text){
       const input = msgs.slice(-20).map(m => m.role === 'user'
         ? {role: 'user', content: [{type: 'input_text', text: m.text}].concat(m.img ? [{type: 'input_image', image_url: m.img}] : [])}
         : {role: 'assistant', content: [{type: 'output_text', text: m.text}]});
-      const body = {model, instructions: SYS, input, stream: true};
+      const body = {model, instructions: SYS, input, stream: true, max_output_tokens: maxTok};
       if(ws) body.tools = [{type: 'web_search'}];
       return fetch((bases.openai || 'https://api.openai.com/v1').replace(/\/+$/, '') + '/responses', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key}, body: JSON.stringify(body)});
     };
@@ -319,7 +321,7 @@ async function send(text){
       const messages = [{role: 'system', content: SYS}].concat(msgs.slice(-20).map(m => m.role === 'user'
         ? {role: 'user', content: m.img ? [{type: 'text', text: m.text}, {type: 'image_url', image_url: {url: m.img}}] : m.text}
         : {role: 'assistant', content: m.text}));
-      return fetch((bases.openai || 'https://api.openai.com/v1').replace(/\/+$/, '') + '/chat/completions', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key}, body: JSON.stringify({model, messages, stream: true})});
+      return fetch((bases.openai || 'https://api.openai.com/v1').replace(/\/+$/, '') + '/chat/completions', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key}, body: JSON.stringify({model, messages, stream: true, max_tokens: maxTok})});
     };
     const call = prov === 'openai' ? (fmt === 'chat' ? callC : callO) : callG;
     let r, noSearch = false;
@@ -370,7 +372,8 @@ async function send(text){
     th.className = 'msg ai err';
     const st = e.status, t = String(e.message || ''), oa = prov === 'openai', who = oa ? 'OpenAI' : 'Google'; let msg;
     const det = t ? ' (ответ сервиса: ' + t.slice(0, 160) + ')' : '';
-    if(/insufficient|balance/i.test(t)) msg = 'На балансе сервиса не хватает средств для этой модели. Пополните баланс у сервиса или выберите другую модель в настройках ⚙︎.' + det;
+    if(/max_tokens/i.test(t)) msg = 'Сервису не хватает баланса, чтобы зарезервировать место под ответ. Уменьшите «Макс. длину ответа» в настройках ⚙︎ (например, до 2000).' + det;
+    else if(/insufficient|balance/i.test(t)) msg = 'На балансе сервиса не хватает средств для этой модели. Пополните баланс у сервиса или выберите другую модель в настройках ⚙︎.' + det;
     else if(st === 429 || /quota|exceeded|rate limit/i.test(t)){
       const w = t.match(/retry in (\d+)h(\d+)m/i);
       msg = oa ? 'Лимит запросов или баланс OpenAI закончился. Проверьте баланс на platform.openai.com или выберите другую модель в настройках ⚙︎.' : 'Дневной лимит запросов закончился' + (w ? ' (вернётся примерно через ' + w[1] + ' ч ' + w[2] + ' мин)' : '') + '. Выберите другую модель в настройках ⚙︎ или попробуйте позже.';
@@ -396,7 +399,8 @@ $('form').addEventListener('submit', e => { e.preventDefault(); send($('inp').va
 function readModel(){ return $('mpick').value === '__c' ? ($('model').value.trim() || PRESETS[sp][0]) : $('mpick').value; }
 function fillSettings(){
   $('prov').value = sp;
-  $('basel').style.display = $('base').style.display = $('fmtl').style.display = $('fmt').style.display = sp === 'openai' ? '' : 'none';
+  $('basel').style.display = $('base').style.display = $('fmtl').style.display = $('fmt').style.display = $('maxl').style.display = $('maxtok').style.display = sp === 'openai' ? '' : 'none';
+  $('maxtok').value = maxTok;
   $('fmt').value = fmt;
   $('base').value = bases.openai || '';
   $('keyl').textContent = 'Ключ ' + PNAME[sp] + ' API';
@@ -408,13 +412,13 @@ function fillSettings(){
   $('model').value = list.includes(m) ? '' : m;
   $('model').style.display = $('mpick').value === '__c' ? '' : 'none';
 }
-$('prov').onchange = () => { if(sp === 'openai'){ bases.openai = $('base').value.trim(); fmt = $('fmt').value; } keys[sp] = $('key').value.trim(); models[sp] = readModel(); sp = $('prov').value; fillSettings(); };
+$('prov').onchange = () => { if(sp === 'openai'){ bases.openai = $('base').value.trim(); fmt = $('fmt').value; maxTok = Math.max(256, parseInt($('maxtok').value) || 4000); } keys[sp] = $('key').value.trim(); models[sp] = readModel(); sp = $('prov').value; fillSettings(); };
 $('mpick').onchange = () => { $('model').style.display = $('mpick').value === '__c' ? '' : 'none'; };
 function openSettings(){ sp = prov; fillSettings(); $('fast').checked = fast; $('dlg').showModal(); }
 $('gear').onclick = openSettings;
 $('save').onclick = () => {
-  if(sp === 'openai'){ bases.openai = $('base').value.trim(); fmt = $('fmt').value; } keys[sp] = $('key').value.trim(); models[sp] = readModel(); prov = sp; key = keys[prov]; model = models[prov];
-  fast = $('fast').checked; store.set('fast', fast); store.set('prov', prov); store.set('keys', keys); store.set('models', models); store.set('bases', bases); store.set('fmt', fmt); setSub(); $('dlg').close();
+  if(sp === 'openai'){ bases.openai = $('base').value.trim(); fmt = $('fmt').value; maxTok = Math.max(256, parseInt($('maxtok').value) || 4000); } keys[sp] = $('key').value.trim(); models[sp] = readModel(); prov = sp; key = keys[prov]; model = models[prov];
+  fast = $('fast').checked; store.set('fast', fast); store.set('prov', prov); store.set('keys', keys); store.set('models', models); store.set('bases', bases); store.set('fmt', fmt); store.set('maxtok', maxTok); setSub(); $('dlg').close();
 };
 $('clear').onclick = () => { msgs = []; persist(); $('dlg').close(); render(); };
 $('attach').onclick = () => $('file').click();
@@ -432,7 +436,7 @@ $('file').onchange = e => {
   img.src = url;
 };
 $('pdel').onclick = () => { pending = null; $('prev').classList.remove('on'); };
-const VER = '2.9.5';
+const VER = '2.9.6';
 function setWeb(){ $('web').classList.toggle('on', web); $('inp').placeholder = web ? 'Найду в интернете…' : 'Спросите о чём угодно'; }
 $('web').onclick = () => { web = !web; store.set('web', web); setWeb(); };
 setWeb();
