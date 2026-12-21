@@ -150,7 +150,7 @@ input{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--i
   <label style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input id="fast" type="checkbox" style="width:auto;accent-color:var(--acc)"> Быстрые ответы (только Gemini)</label>
   <div class="hint">Ключи хранятся только на этом телефоне, для каждого сервиса свой.</div>
   <div class="row"><button id="clear">Очистить чат</button><button class="main" id="save">Сохранить</button></div>
-  <div class="hint" style="text-align:center">SamAI · версия 2.9.2</div>
+  <div class="hint" style="text-align:center">SamAI · версия 2.9.4</div>
 </dialog>
 
 <button id="down" aria-label="Вниз">↓</button>
@@ -354,13 +354,17 @@ async function send(text){
     }
     th.className = 'msg ai err';
     const st = e.status, t = String(e.message || ''), oa = prov === 'openai', who = oa ? 'OpenAI' : 'Google'; let msg;
-    if(st === 429 || /quota|exceeded|rate limit/i.test(t)){
+    const det = t ? ' (ответ сервиса: ' + t.slice(0, 160) + ')' : '';
+    if(/insufficient|balance/i.test(t)) msg = 'На балансе сервиса не хватает средств для этой модели. Пополните баланс у сервиса или выберите другую модель в настройках ⚙︎.';
+    else if(st === 429 || /quota|exceeded|rate limit/i.test(t)){
       const w = t.match(/retry in (\d+)h(\d+)m/i);
       msg = oa ? 'Лимит запросов или баланс OpenAI закончился. Проверьте баланс на platform.openai.com или выберите другую модель в настройках ⚙︎.' : 'Дневной лимит запросов закончился' + (w ? ' (вернётся примерно через ' + w[1] + ' ч ' + w[2] + ' мин)' : '') + '. Выберите другую модель в настройках ⚙︎ или попробуйте позже.';
     }
     else if(st === 503 || /overloaded|unavailable/i.test(t)) msg = 'Сервер ' + who + ' сейчас перегружен. Отправьте сообщение ещё раз через минуту.';
     else if(st === 404 || /not found|does not exist/i.test(t)) msg = 'Такой модели нет. Выберите другую модель в настройках ⚙︎.';
-    else if(st === 401 || st === 403 || /api key/i.test(t)) msg = 'Ключ API не подошёл. Проверьте ключ ' + who + ' в настройках ⚙︎.';
+    else if(/country|region|territory/i.test(t)) msg = 'Сервис недоступен из вашего региона. Включите VPN и отправьте ещё раз.';
+    else if(st === 401 || /api key/i.test(t)) msg = 'Ключ API не подошёл. Проверьте ключ ' + who + ' в настройках ⚙︎.' + det;
+    else if(st === 403) msg = 'Доступ запрещён (403). Если ключ верный, включите VPN и попробуйте ещё раз.' + det;
     else if(e.name === 'AbortError') msg = stopped ? 'Остановлено. Текст и фото вернулись в поле.' : 'Ответ завис, связь пропала. Отправьте ещё раз: текст и фото вернутся в поле.';
     else if(!st) msg = 'Нет связи с ' + who + '. Проверьте интернет (и VPN) и отправьте ещё раз.';
     else msg = 'Ошибка: ' + t;
@@ -412,7 +416,7 @@ $('file').onchange = e => {
   img.src = url;
 };
 $('pdel').onclick = () => { pending = null; $('prev').classList.remove('on'); };
-const VER = '2.9.2';
+const VER = '2.9.4';
 function setWeb(){ $('web').classList.toggle('on', web); $('inp').placeholder = web ? 'Найду в интернете…' : 'Спросите о чём угодно'; }
 $('web').onclick = () => { web = !web; store.set('web', web); setWeb(); };
 setWeb();
