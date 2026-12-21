@@ -142,13 +142,15 @@ input{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--i
   <select id="prov"><option value="gemini">Gemini (Google)</option><option value="openai">OpenAI (ChatGPT)</option></select>
   <label for="key" id="keyl">Ключ Gemini API</label>
   <input id="key" type="password" autocomplete="off" placeholder="AIza…">
+  <label for="base" id="basel">Адрес API (если не от OpenAI)</label>
+  <input id="base" type="url" autocomplete="off" placeholder="https://api.openai.com/v1">
   <label for="mpick">Модель</label>
   <select id="mpick"></select>
   <input id="model" type="text" autocomplete="off" placeholder="название модели" style="margin-top:8px;display:none">
   <label style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input id="fast" type="checkbox" style="width:auto;accent-color:var(--acc)"> Быстрые ответы (только Gemini)</label>
   <div class="hint">Ключи хранятся только на этом телефоне, для каждого сервиса свой.</div>
   <div class="row"><button id="clear">Очистить чат</button><button class="main" id="save">Сохранить</button></div>
-  <div class="hint" style="text-align:center">SamAI · версия 2.9.1</div>
+  <div class="hint" style="text-align:center">SamAI · версия 2.9.2</div>
 </dialog>
 
 <button id="down" aria-label="Вниз">↓</button>
@@ -167,16 +169,18 @@ const store = {
 let prov = store.get('prov', 'gemini');
 let keys = Object.assign({gemini: store.get('key', ''), openai: ''}, store.get('keys', {}));
 let models = Object.assign({gemini: store.get('model', 'gemini-3.5-flash'), openai: 'gpt-6.1-terra'}, store.get('models', {}));
+let bases = Object.assign({openai: ''}, store.get('bases', {}));
 let key = keys[prov], model = models[prov], sp = prov;
 const PRESETS = {gemini: ['gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash'], openai: ['gpt-6.3-astra', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-luna']};
 const PNAME = {gemini: 'Gemini', openai: 'OpenAI'};
+function uid(){ return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 function titleOf(ms){ const f = ms.find(m => m.role === 'user'); if(!f) return 'Новый чат'; const t = f.text.replace(/\s+/g, ' ').trim(); return t.length > 38 ? t.slice(0, 38) + '…' : t; }
 let chats = store.get('chats', null);
 if(!chats){ chats = []; const old = store.get('msgs', []); if(old.length) chats.push({id: 'c0', title: titleOf(old), ts: Date.now(), msgs: old}); }
 let cur = store.get('cur', '');
 if(!chats.some(c => c.id === cur)){
   if(chats.length) cur = chats.slice().sort((a, b) => b.ts - a.ts)[0].id;
-  else { cur = 'c' + Date.now().toString(36); chats.push({id: cur, title: 'Новый чат', ts: Date.now(), msgs: []}); }
+  else { cur = uid(); chats.push({id: cur, title: 'Новый чат', ts: Date.now(), msgs: []}); }
 }
 let msgs = chats.find(c => c.id === cur).msgs;
 let busy = false, pending = null, fast = store.get('fast', true), web = store.get('web', false), stopped = false, curCtl = null;
@@ -306,7 +310,7 @@ async function send(text){
         : {role: 'assistant', content: [{type: 'output_text', text: m.text}]});
       const body = {model, instructions: SYS, input, stream: true};
       if(ws) body.tools = [{type: 'web_search'}];
-      return fetch('https://api.openai.com/v1/responses', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key}, body: JSON.stringify(body)});
+      return fetch((bases.openai || 'https://api.openai.com/v1').replace(/\/+$/, '') + '/responses', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key}, body: JSON.stringify(body)});
     };
     const call = prov === 'openai' ? callO : callG;
     let r, noSearch = false;
@@ -373,6 +377,8 @@ $('form').addEventListener('submit', e => { e.preventDefault(); send($('inp').va
 function readModel(){ return $('mpick').value === '__c' ? ($('model').value.trim() || PRESETS[sp][0]) : $('mpick').value; }
 function fillSettings(){
   $('prov').value = sp;
+  $('basel').style.display = $('base').style.display = sp === 'openai' ? '' : 'none';
+  $('base').value = bases.openai || '';
   $('keyl').textContent = 'Ключ ' + PNAME[sp] + ' API';
   $('key').placeholder = sp === 'gemini' ? 'AIza…' : 'sk-…';
   $('key').value = keys[sp] || '';
@@ -382,13 +388,13 @@ function fillSettings(){
   $('model').value = list.includes(m) ? '' : m;
   $('model').style.display = $('mpick').value === '__c' ? '' : 'none';
 }
-$('prov').onchange = () => { keys[sp] = $('key').value.trim(); models[sp] = readModel(); sp = $('prov').value; fillSettings(); };
+$('prov').onchange = () => { if(sp === 'openai') bases.openai = $('base').value.trim(); keys[sp] = $('key').value.trim(); models[sp] = readModel(); sp = $('prov').value; fillSettings(); };
 $('mpick').onchange = () => { $('model').style.display = $('mpick').value === '__c' ? '' : 'none'; };
 function openSettings(){ sp = prov; fillSettings(); $('fast').checked = fast; $('dlg').showModal(); }
 $('gear').onclick = openSettings;
 $('save').onclick = () => {
-  keys[sp] = $('key').value.trim(); models[sp] = readModel(); prov = sp; key = keys[prov]; model = models[prov];
-  fast = $('fast').checked; store.set('fast', fast); store.set('prov', prov); store.set('keys', keys); store.set('models', models); setSub(); $('dlg').close();
+  if(sp === 'openai') bases.openai = $('base').value.trim(); keys[sp] = $('key').value.trim(); models[sp] = readModel(); prov = sp; key = keys[prov]; model = models[prov];
+  fast = $('fast').checked; store.set('fast', fast); store.set('prov', prov); store.set('keys', keys); store.set('models', models); store.set('bases', bases); setSub(); $('dlg').close();
 };
 $('clear').onclick = () => { msgs = []; persist(); $('dlg').close(); render(); };
 $('attach').onclick = () => $('file').click();
@@ -406,7 +412,7 @@ $('file').onchange = e => {
   img.src = url;
 };
 $('pdel').onclick = () => { pending = null; $('prev').classList.remove('on'); };
-const VER = '2.9.1';
+const VER = '2.9.2';
 function setWeb(){ $('web').classList.toggle('on', web); $('inp').placeholder = web ? 'Найду в интернете…' : 'Спросите о чём угодно'; }
 $('web').onclick = () => { web = !web; store.set('web', web); setWeb(); };
 setWeb();
@@ -422,14 +428,14 @@ function openChat(id){
 function newChat(){
   if(guard()) return;
   if(!msgs.length){ drawer(false); return; }
-  cur = 'c' + Date.now().toString(36); const c = {id: cur, title: 'Новый чат', ts: Date.now(), msgs: []};
+  cur = uid(); const c = {id: cur, title: 'Новый чат', ts: Date.now(), msgs: []};
   chats.unshift(c); msgs = c.msgs; reset(); save(); render(); drawer(false);
 }
 function delChat(id){
   if(guard()) return;
   chats = chats.filter(x => x.id !== id);
   if(id === cur){
-    if(!chats.length){ chats.push({id: 'c' + Date.now().toString(36), title: 'Новый чат', ts: Date.now(), msgs: []}); }
+    if(!chats.length){ chats.push({id: uid(), title: 'Новый чат', ts: Date.now(), msgs: []}); }
     const n = chats.slice().sort((x, y) => y.ts - x.ts)[0]; cur = n.id; msgs = n.msgs; reset(); render();
   }
   save(); renderList();
