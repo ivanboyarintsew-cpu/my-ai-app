@@ -300,7 +300,7 @@ body.drop #dock form{border-color:var(--acc);background:var(--soft)}
 <div id="toast" role="status"></div>
 
 <script>
-const VER = '3.2.0';
+const VER = '3.3.0';
 const SYS = "Тебя зовут Сэм. Ты добрый, весёлый и заботливый друг-помощник, отвечаешь по-русски на «ты» простым языком. Будь тёплым, хвали за старание, иногда добавляй смайлики (😊🤗😅), но в меру. Проявляй интерес к собеседнику: примерно в каждом втором ответе в конце задавай один короткий дружеский вопрос про его интересы, например «А тебе нравится футбол? 😅». Не задавай вопрос, когда решаешь срочную задачу или пишешь код игры. Отвечай кратко и по делу, без длинных вступлений и лишней воды, если не просят подробно. Важное (правила, определения, формулы, итоговый ответ) выделяй **жирным**. Шаги пиши нумерованным списком. Не используй LaTeX и знаки $: формулы и обозначения пиши обычными символами (∠A, △ABC, AB², √9, ×, ÷). Если прислали фото с заданием, прочитай его и объясни решение по шагам. Когда просят создать игру или приложение, пиши его одним готовым HTML-файлом: весь CSS и JS внутри, без внешних библиотек и картинок по ссылкам. Игра должна работать на телефоне: управление касаниями, viewport width=device-width, на весь экран. В <title> дай игре короткое русское название. Рекорды и прогресс сохраняй в localStorage, cookies не используй. Отдавай код одним блоком ```html, а перед ним коротко напиши, что сделано и как играть. Если просят изменить игру, присылай полный обновлённый файл.";
 const PERS = {
   friend: {n: 'Друг', d: 'Тёплый и весёлый, как обычно', hi: 'Спросите что угодно, пришлите фото задачи или попросите игру.', add: ''},
@@ -709,7 +709,7 @@ async function send(text, cont){
       const messages = [{role: 'system', content: sys()}].concat(msgs.slice(-20).map(m => m.role === 'user'
         ? {role: 'user', content: m.img ? [{type: 'text', text: say(m)}].concat(pics(m).map(u => ({type: 'image_url', image_url: {url: u}}))) : m.text}
         : {role: 'assistant', content: m.text}));
-      return fetch((bases.openai || 'https://api.openai.com/v1').replace(/\/+$/, '') + '/chat/completions', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key}, body: JSON.stringify({model, messages, stream: true, max_tokens: maxTok})});
+      return fetch((bases.openai || 'https://api.openai.com/v1').replace(/\/+$/, '') + '/chat/completions', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key}, body: JSON.stringify({model: sModel || model, messages, stream: true, max_tokens: maxTok})});
     };
     const callA = (f, ws) => {
       const arr = [];
@@ -725,10 +725,23 @@ async function send(text, cont){
       if(ws) body.tools = [{type: 'web_search_20250305', name: 'web_search', max_uses: 3}];
       return fetch((bases.anthropic || 'https://api.anthropic.com').replace(/\/+$/, '').replace(/\/v1$/, '') + '/v1/messages', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true'}, body: JSON.stringify(body)});
     };
-    const call = prov === 'openai' ? (fmt === 'chat' ? callC : callO) : prov === 'anthropic' ? callA : callG;
+    // У посредников нет встроенного поиска OpenAI: берём их модель с поиском
+    let sModel = '';
+    const custom = (bases.openai || '').replace(/\/+$/, '');
+    if(prov === 'openai' && ws && custom && !/api\.openai\.com/.test(custom)){
+      try{
+        const j = await (await fetch(custom + '/models', {headers: {'Authorization': 'Bearer ' + key}, signal: ctl.signal})).json();
+        const ids = (j.data || j).map(x => String(x.id || x.name || '')).filter(x => !/embed|deep/i.test(x));
+        sModel = ['gemini-search', 'perplexity-fast', 'sonar', 'perplexity', 'search'].map(n => ids.find(i => i.toLowerCase().includes(n))).find(Boolean) || '';
+      }catch(_){}
+      if(!sModel && custom.includes('pollinations')) sModel = 'gemini-search';
+    }
+    const plain = prov === 'openai' ? (fmt === 'chat' ? callC : callO) : prov === 'anthropic' ? callA : callG;
+    let call = sModel ? callC : plain;
     let r, noSearch = false;
-    if(prov === 'openai' && fmt === 'chat' && ws) noSearch = 'chat';
+    if(prov === 'openai' && fmt === 'chat' && ws && !sModel) noSearch = 'chat';
     try{ r = await call(fast, ws); }catch(e){ if(stopped) throw e; await new Promise(z => setTimeout(z, 1200)); r = await call(fast, ws); }
+    if(!r.ok && sModel){ sModel = ''; call = plain; r = await call(false, false); noSearch = 'model'; }
     if(!r.ok && r.status === 400 && fast && prov === 'gemini') r = await call(false, ws);
     if(!r.ok && r.status === 400 && ws){ r = await call(false, false); noSearch = 'model'; }
     if(!r.ok && r.status === 429 && ws){ r = await call(false, false); noSearch = 'limit'; }
@@ -753,7 +766,11 @@ async function send(text, cont){
             else if(j.type === 'error') serr = (j.error && j.error.message) || 'Ошибка сервиса';
             continue;
           }
-          if(prov === 'openai' && fmt === 'chat'){
+          if(prov === 'openai' && (sModel || fmt === 'chat')){
+            const link = u => { try{ addSrc(u, new URL(u).hostname); }catch(_){} };
+            if(Array.isArray(j.citations)) j.citations.forEach(link);
+            const d0 = j.choices && j.choices[0] && j.choices[0].delta;
+            if(d0 && Array.isArray(d0.annotations)) d0.annotations.forEach(a => a.url_citation && addSrc(a.url_citation.url, a.url_citation.title));
             const ch = (j.choices || [])[0]; if(ch && ch.delta && ch.delta.content) full += ch.delta.content;
             if(ch && ch.finish_reason === 'length') cut = true;
             if(j.error) serr = j.error.message || 'Ошибка сервиса';
