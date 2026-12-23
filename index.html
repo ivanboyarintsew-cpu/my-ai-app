@@ -175,6 +175,8 @@ textarea::placeholder{color:var(--mute);opacity:1}
 #clist .gi{width:44px;height:44px}
 .ci{display:flex;align-items:center;border-radius:16px;flex:none}
 .ci.cur{background:var(--card)}
+.sec{font-size:13px;color:var(--mute);padding:10px 14px 2px;flex:none}
+.ci .ib.pinned{color:var(--acc)}.ci .ib.pinned .i{fill:currentColor}
 .ci .t{flex:1;min-width:0;text-align:left;padding:10px 4px 10px 14px;line-height:1.3}
 .ci .t span,.ci .t small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ci small{font-size:13px;color:var(--mute)}.ci .ib{color:var(--mute)}.ci .ib .i{width:19px;height:19px}
@@ -295,7 +297,7 @@ body.drop #dock form{border-color:var(--acc);background:var(--soft)}
 <div id="toast" role="status"></div>
 
 <script>
-const VER = '3.1.0';
+const VER = '3.1.1';
 const SYS = "Тебя зовут Сэм. Ты добрый, весёлый и заботливый друг-помощник, отвечаешь по-русски на «ты» простым языком. Будь тёплым, хвали за старание, иногда добавляй смайлики (😊🤗😅), но в меру. Проявляй интерес к собеседнику: примерно в каждом втором ответе в конце задавай один короткий дружеский вопрос про его интересы, например «А тебе нравится футбол? 😅». Не задавай вопрос, когда решаешь срочную задачу или пишешь код игры. Отвечай кратко и по делу, без длинных вступлений и лишней воды, если не просят подробно. Важное (правила, определения, формулы, итоговый ответ) выделяй **жирным**. Шаги пиши нумерованным списком. Не используй LaTeX и знаки $: формулы и обозначения пиши обычными символами (∠A, △ABC, AB², √9, ×, ÷). Если прислали фото с заданием, прочитай его и объясни решение по шагам. Когда просят создать игру или приложение, пиши его одним готовым HTML-файлом: весь CSS и JS внутри, без внешних библиотек и картинок по ссылкам. Игра должна работать на телефоне: управление касаниями, viewport width=device-width, на весь экран. В <title> дай игре короткое русское название. Рекорды и прогресс сохраняй в localStorage, cookies не используй. Отдавай код одним блоком ```html, а перед ним коротко напиши, что сделано и как играть. Если просят изменить игру, присылай полный обновлённый файл.";
 const PERS = {
   friend: {n: 'Друг', d: 'Тёплый и весёлый, как обычно', hi: 'Спросите что угодно, пришлите фото задачи или попросите игру.', add: ''},
@@ -306,6 +308,7 @@ const PERS = {
 const THEMES = {lagoon: 'Лагуна', sunset: 'Закат', berry: 'Ягода', meadow: 'Луг', space: 'Космос'};
 const IDEAS = ['Объясни признаки равенства треугольников', 'Почему небо голубое, а закат красный?', 'Загадай мне загадку, а я попробую отгадать', 'Расскажи три факта о космосе, в которые трудно поверить', 'Сочини короткую историю про кота-детектива', 'Устрой мне викторину из пяти вопросов', 'Научи меня одному фокусу с монеткой', 'Что приготовить из яиц, сыра и хлеба?', 'Как запомнить таблицу умножения на 7?', 'Сделай игру, где надо ловить падающие звёзды', 'Придумай мне задание на сегодня, чтобы день стал интереснее'];
 const ICONS = {
+  pin: 'M9 4h6l-1 6 3.5 3.5h-11L10 10zM12 13.5V21', share: 'M12 15V4M8 8l4-4 4 4M6 12H5v8h14v-8h-1',
   menu: 'M4 7h16M4 12h11M4 17h16', gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.8v4.4M9 14.8v4.4', x: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14',
   clip: 'M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.4 3.4 0 0 1 4.8 4.8l-8.5 8.4a1.7 1.7 0 0 1-2.4-2.4l7.8-7.7',
   mic: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21', globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18',
@@ -344,7 +347,7 @@ let chats = [], cur = store.get('cur', ''), msgs = [];
 let busy = false, pending = null, fast = store.get('fast', true), web = store.get('web', false), stopped = false, curCtl = null, pendVid = null, loading = false, backup = null;
 const pics = m => m.frames || (m.img ? [m.img] : []);
 const say = m => m.note ? m.text + '\n' + m.note : m.text;
-const sys = () => SYS + PERS[pers].add;
+const sys = () => SYS + PERS[pers].add + ' Сегодня ' + new Date().toLocaleDateString('ru-RU', {day: 'numeric', month: 'long', year: 'numeric'}) + '.';
 
 /* ---------- Сэм: лицо, настроение, взгляд ---------- */
 function sam(cls, p){
@@ -391,7 +394,7 @@ const openDb = () => new Promise(ok => {
 function dbRun(fn){ return new Promise((ok, no) => { const t = db.transaction('chats', 'readwrite'), q = fn(t.objectStore('chats')); t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error); }); }
 function saveChat(c){
   if(db){ dbRun(o => c.msgs.length ? o.put(c) : o.delete(c.id)).catch(noRoom); return; }
-  const lite = chats.filter(x => x.msgs.length).slice(0, 50).map(x => ({...x, msgs: x.msgs.slice(-30).map(m => ({...m, img: undefined}))}));
+  const lite = chats.filter(x => x.msgs.length).sort((x, y) => !!y.pin - !!x.pin).slice(0, 50).map(x => ({...x, msgs: x.msgs.slice(-30).map(m => ({...m, img: undefined}))}));
   if(!store.set('chats', lite)) noRoom();
 }
 async function loadChats(){
@@ -531,6 +534,7 @@ function addAI(text, src, t, last){
   const f = el('div', 'foot');
   const c = ibtn('copy', 'Копировать', () => copyText(text, c));
   f.appendChild(c);
+  if(navigator.share) f.appendChild(ibtn('share', 'Поделиться', () => navigator.share({text}).catch(() => {})));
   if(window.speechSynthesis){ const v = ibtn('speak', 'Прочитать вслух', () => speak(text, v)); f.appendChild(v); }
   if(last && canRedo()) f.appendChild(ibtn('redo', 'Ответить заново', redo));
   if(t) f.appendChild(el('span', 'tm', hm(t)));
@@ -978,9 +982,12 @@ function renderList(){
     return;
   }
   const q = $('find').value.trim().toLowerCase();
-  all.filter(c => !q || c.msgs.some(m => split(m.text).text.toLowerCase().includes(q))).forEach(c => {
+  let sec = '';
+  all.filter(c => !q || c.msgs.some(m => split(m.text).text.toLowerCase().includes(q))).sort((x, y) => !!y.pin - !!x.pin).forEach(c => {
+    const name = c.pin ? 'Закреплённые' : 'Недавние';
+    if(name !== sec && all.some(x => x.pin)){ sec = name; l.appendChild(el('div', 'sec', name)); }
     const r = el('div', 'ci' + (c.id === cur ? ' cur' : '')), t = el('button', 't'); t.append(el('span', '', c.title), el('small', '', dayLabel(c.ts))); t.onclick = () => openChat(c.id);
-    r.appendChild(t); if(c.msgs.length) r.appendChild(ibtn('trash', 'Удалить чат', () => ask('Удалить чат?', c.title, 'Удалить', () => delChat(c.id)))); l.appendChild(r);
+    r.appendChild(t); if(c.msgs.length){ const p = ibtn('pin', c.pin ? 'Открепить чат' : 'Закрепить чат', () => { c.pin = !c.pin; saveChat(c); save(); renderList(); }); if(c.pin) p.classList.add('pinned'); r.appendChild(p); } if(c.msgs.length) r.appendChild(ibtn('trash', 'Удалить чат', () => ask('Удалить чат?', c.title, 'Удалить', () => delChat(c.id)))); l.appendChild(r);
   });
   if(!l.children.length) l.appendChild(el('div', 'none', 'Ничего не нашлось. Попробуйте другое слово.'));
 }
