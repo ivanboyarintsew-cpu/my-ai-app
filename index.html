@@ -145,7 +145,10 @@ header{display:flex;align-items:center;gap:4px;padding:8px 10px}
 /* ---------- Ввод ---------- */
 #dock{padding:4px 12px calc(10px + env(safe-area-inset-bottom));position:relative}
 #prev{display:none;padding:0 6px 8px;align-items:center;gap:12px;font-size:14px;color:var(--mute)}
-#prev.on{display:flex}#prev img{height:64px;border-radius:14px}#prev .ib{background:var(--card);margin-left:auto}
+#prev.on{display:flex;flex-wrap:wrap}#pmore{display:contents}#prev img{width:64px;object-fit:cover}
+.me .pics{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0 -6px 8px;width:240px;max-width:calc(100% + 12px)}.me .pics img{width:100%;aspect-ratio:1;object-fit:cover;margin:0}
+.zoom{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center}.zoom.on{display:flex}.zoom img{max-width:100%;max-height:100%}
+#prev img{height:64px;border-radius:14px}#prev .ib{background:var(--card);margin-left:auto}
 form{background:var(--card);border:1.5px solid var(--line);border-radius:28px;padding:6px;transition:border-color .2s}
 form:focus-within{border-color:var(--acc)}
 textarea{display:block;width:100%;resize:none;max-height:140px;border:0;background:transparent;color:var(--ink);padding:9px 12px 7px;font:inherit;outline:none}
@@ -241,14 +244,14 @@ body.drop #dock form{border-color:var(--acc);background:var(--soft)}
 <main id="list"><div id="feed" class="wrap"></div></main>
 <div id="dock" class="wrap">
   <button class="ib" id="down" aria-label="Вниз" data-i="down"></button>
-  <div id="prev"><img id="pimg" alt=""><span id="pinfo"></span><button type="button" class="ib" id="pdel" aria-label="Убрать вложение" data-i="x"></button></div>
+  <div id="prev"><img id="pimg" alt=""><span id="pmore"></span><span id="pinfo"></span><button type="button" class="ib" id="pdel" aria-label="Убрать вложение" data-i="x"></button></div>
   <form id="form">
     <textarea id="inp" rows="1" aria-label="Сообщение"></textarea>
     <div class="tools">
       <button type="button" class="ib" id="attach" aria-label="Добавить фото или видео" data-i="clip"></button>
       <button type="button" class="ib" id="mic" aria-label="Сказать голосом" data-i="mic"></button>
       <button type="button" class="ib" id="web" aria-pressed="false" data-i="globe"><span>Поиск</span></button>
-      <input id="file" type="file" accept="image/*,video/*" hidden>
+      <input id="file" type="file" accept="image/*,video/*" multiple hidden>
       <button class="ib" id="send" aria-label="Отправить"></button>
     </div>
   </form>
@@ -297,7 +300,7 @@ body.drop #dock form{border-color:var(--acc);background:var(--soft)}
 <div id="toast" role="status"></div>
 
 <script>
-const VER = '3.1.1';
+const VER = '3.2.0';
 const SYS = "Тебя зовут Сэм. Ты добрый, весёлый и заботливый друг-помощник, отвечаешь по-русски на «ты» простым языком. Будь тёплым, хвали за старание, иногда добавляй смайлики (😊🤗😅), но в меру. Проявляй интерес к собеседнику: примерно в каждом втором ответе в конце задавай один короткий дружеский вопрос про его интересы, например «А тебе нравится футбол? 😅». Не задавай вопрос, когда решаешь срочную задачу или пишешь код игры. Отвечай кратко и по делу, без длинных вступлений и лишней воды, если не просят подробно. Важное (правила, определения, формулы, итоговый ответ) выделяй **жирным**. Шаги пиши нумерованным списком. Не используй LaTeX и знаки $: формулы и обозначения пиши обычными символами (∠A, △ABC, AB², √9, ×, ÷). Если прислали фото с заданием, прочитай его и объясни решение по шагам. Когда просят создать игру или приложение, пиши его одним готовым HTML-файлом: весь CSS и JS внутри, без внешних библиотек и картинок по ссылкам. Игра должна работать на телефоне: управление касаниями, viewport width=device-width, на весь экран. В <title> дай игре короткое русское название. Рекорды и прогресс сохраняй в localStorage, cookies не используй. Отдавай код одним блоком ```html, а перед ним коротко напиши, что сделано и как играть. Если просят изменить игру, присылай полный обновлённый файл.";
 const PERS = {
   friend: {n: 'Друг', d: 'Тёплый и весёлый, как обычно', hi: 'Спросите что угодно, пришлите фото задачи или попросите игру.', add: ''},
@@ -394,7 +397,7 @@ const openDb = () => new Promise(ok => {
 function dbRun(fn){ return new Promise((ok, no) => { const t = db.transaction('chats', 'readwrite'), q = fn(t.objectStore('chats')); t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error); }); }
 function saveChat(c){
   if(db){ dbRun(o => c.msgs.length ? o.put(c) : o.delete(c.id)).catch(noRoom); return; }
-  const lite = chats.filter(x => x.msgs.length).sort((x, y) => !!y.pin - !!x.pin).slice(0, 50).map(x => ({...x, msgs: x.msgs.slice(-30).map(m => ({...m, img: undefined}))}));
+  const lite = chats.filter(x => x.msgs.length).sort((x, y) => !!y.pin - !!x.pin).slice(0, 50).map(x => ({...x, msgs: x.msgs.slice(-30).map(m => ({...m, img: undefined, frames: undefined}))}));
   if(!store.set('chats', lite)) noRoom();
 }
 async function loadChats(){
@@ -418,7 +421,7 @@ async function loadChats(){
 }
 function persist(){
   const c = chats.find(x => x.id === cur); if(!c) return;
-  c.msgs = msgs.map(m => ({role: m.role, text: m.text, img: m.img || undefined, photo: !!(m.img || m.photo), src: m.src, t: m.t, video: m.video, dur: m.dur, cut: m.cut}));
+  c.msgs = msgs.map(m => ({role: m.role, text: m.text, img: m.img || undefined, frames: m.video ? undefined : m.frames, photo: !!(m.img || m.photo), src: m.src, t: m.t, video: m.video, dur: m.dur, cut: m.cut}));
   c.title = titleOf(c.msgs); c.ts = Date.now();
   chats.sort((x, y) => y.ts - x.ts);
   saveChat(c); save();
@@ -521,7 +524,7 @@ function errMsg(t, again, setup){
 }
 function addMe(m){
   const d = el('div', 'msg me');
-  if(m.img){ const i = el('img'); i.src = m.img; i.alt = 'Вложение'; d.appendChild(i); }
+  if(m.img){ const many = !m.video && m.frames, box = many ? el('div', 'pics') : d; (many || [m.img]).forEach(u => { const i = el('img'); i.src = u; i.alt = 'Вложение'; box.appendChild(i); }); if(many) d.appendChild(box); }
   else if(m.photo && !m.video) d.append('📷 фото\n');
   if(m.video) d.append('🎬 видео ' + clock(m.dur) + '\n');
   d.append(m.text);
@@ -636,7 +639,7 @@ function redo(){
   if(guard() || !canRedo()) return;
   if(!key){ openSettings(); return; }
   const a = msgs.pop(), u = msgs.pop(); backup = [u, a];
-  pending = u.img || null; pendVid = u.video ? {video: true, dur: u.dur, frames: u.frames, vid: u.vid, note: u.note} : null;
+  pending = u.img || null; pendVid = u.video ? {video: true, dur: u.dur, frames: u.frames, vid: u.vid, note: u.note} : u.frames ? {frames: u.frames} : null;
   send(u.text);
 }
 
@@ -656,11 +659,11 @@ function more(){ if(!guard()) send('', true); }
 async function send(text, cont){
   text = (text || '').trim();
   if(busy){ stopped = true; if(curCtl) curCtl.abort(); return; }
-  if(loading){ toast('Подождите, видео ещё обрабатывается'); return; }
+  if(loading){ toast('Подождите, вложения ещё обрабатываются'); return; }
   if(!text && !pending && !cont) return;
   if(!key && cont){ openSettings(); return; }
   if(!key){ $('inp').value = text; resize(); openSettings(); return; }
-  if(!text && !cont) text = pendVid ? 'Посмотри это видео и расскажи, что там происходит.' : 'Помоги разобраться с этим фото.';
+  if(!text && !cont) text = pendVid && pendVid.video ? 'Посмотри это видео и расскажи, что там происходит.' : 'Помоги разобраться с этим фото.';
   micOff(); busyUI(true); mood('think');
   const base = cont ? msgs[msgs.length - 1] : null, ws = web && !cont;
   if(cont){ render(); msgs.push({role: 'user', text: MORE}); }
@@ -802,8 +805,8 @@ async function send(text, cont){
     const last = msgs.pop(), old = backup;
     if(old) msgs.push(...old);
     else if(last && !cont){
-      $('inp').value = last.text; pending = last.img || null; pendVid = last.video ? {video: true, dur: last.dur, frames: last.frames, vid: last.vid, note: last.note} : null;
-      if(pending) showPrev(pendVid ? '🎬 ' + clock(pendVid.dur) : ''); resize();
+      $('inp').value = last.text; pending = last.img || null; pendVid = last.video ? {video: true, dur: last.dur, frames: last.frames, vid: last.vid, note: last.note} : last.frames ? {frames: last.frames} : null;
+      if(pending) showPrev(pendVid && pendVid.video ? '🎬 ' + clock(pendVid.dur) : ''); resize();
     }
     persist(); finish(); render(); errMsg(msg + (old || cont ? ' Прежний ответ на месте.' : ' Текст вернулся в поле ввода.'), () => cont ? more() : old ? redo() : send($('inp').value), st >= 400 && st < 500); mood('idle');
   }
@@ -816,7 +819,36 @@ $('inp').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey 
 $('form').addEventListener('submit', e => { e.preventDefault(); send($('inp').value); });
 $('attach').onclick = () => $('file').click();
 function clock(sec){ sec = Math.round(sec || 0); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
-function showPrev(info){ $('pimg').src = pending; $('pinfo').textContent = info; $('prev').classList.add('on'); }
+function showPrev(info){
+  const list = pendVid ? (pendVid.video ? [] : pendVid.frames) : [pending], more = $('pmore');
+  $('pimg').src = pending; more.innerHTML = '';
+  list.slice(1).forEach((u, n) => { const i = el('img'); i.src = u; i.alt = 'Фото ' + (n + 2); i.onclick = () => dropPhoto(n + 1); more.appendChild(i); });
+  $('pimg').onclick = () => { if(list.length > 1) dropPhoto(0); };
+  $('pinfo').textContent = info; $('prev').classList.add('on');
+}
+function setPhotos(list){
+  if(!list.length){ reset(); return; }
+  pending = list[0]; pendVid = list.length > 1 ? {frames: list} : null;
+  showPrev(list.length > 1 ? list.length + ' фото. Нажмите на фото, чтобы убрать' : 'Фото добавлено');
+}
+function dropPhoto(n){ setPhotos(pendVid.frames.filter((_, i) => i !== n)); }
+const readImg = f => new Promise((ok, no) => {
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = () => { const data = shrink(img, img.width, img.height, 1280, 0.82); URL.revokeObjectURL(url); ok(data); };
+  img.onerror = () => { URL.revokeObjectURL(url); no(new Error('image')); };
+  img.src = url;
+});
+async function addPhotos(files){
+  if(loading) return;
+  const at = cur, list = pendVid ? (pendVid.video ? [] : pendVid.frames.slice()) : pending ? [pending] : [];
+  loading = true;
+  for(const f of files){
+    if(list.length >= 6){ toast('Можно не больше 6 фото за раз'); break; }
+    try{ list.push(await readImg(f)); }catch(_){ toast('Не удалось открыть фото. Попробуйте другое.'); }
+  }
+  loading = false;
+  if(at === cur) setPhotos(list);
+}
 const once = (e, ev) => new Promise((ok, no) => { const t = setTimeout(() => no(new Error('timeout')), 8000); e.addEventListener(ev, () => { clearTimeout(t); ok(); }, {once: true}); });
 function shrink(src, w, h, max, q){ const k = Math.min(1, max / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', q); }
 async function readVideo(f){
@@ -837,14 +869,16 @@ async function readVideo(f){
   }catch(_){ toast('Не удалось открыть видео. Попробуйте другое или покороче.'); }
   finally{ loading = false; v.removeAttribute('src'); URL.revokeObjectURL(url); }
 }
-function takeFile(f){
-  if(f.type.startsWith('video/')){ readVideo(f); return; }
-  const img = new Image(), url = URL.createObjectURL(f);
-  img.onload = () => { pending = shrink(img, img.width, img.height, 1280, 0.85); pendVid = null; URL.revokeObjectURL(url); showPrev('Фото добавлено'); };
-  img.onerror = () => { URL.revokeObjectURL(url); toast('Не удалось открыть фото. Попробуйте другое.'); };
-  img.src = url;
-}
-$('file').onchange = e => { const f = e.target.files[0]; if(f) takeFile(f); e.target.value = ''; };
+function takeFile(f){ if(f.type.startsWith('video/')) readVideo(f); else addPhotos([f]); }
+$('file').onchange = e => {
+  const files = [...e.target.files]; e.target.value = ''; if(!files.length) return;
+  const video = files.find(f => f.type.startsWith('video/'));
+  if(!video) addPhotos(files);
+  else { readVideo(video); if(files.length > 1) toast('Видео отправляется отдельно, по одному'); }
+};
+const zoom = el('div', 'zoom'), big = el('img'); big.alt = 'Фото целиком'; zoom.appendChild(big); document.body.appendChild(zoom);
+zoom.onclick = () => zoom.classList.remove('on');
+$('list').addEventListener('click', e => { if(e.target.tagName === 'IMG' && e.target.closest('.me')){ big.src = e.target.src; zoom.classList.add('on'); } });
 $('inp').addEventListener('paste', e => { const f = [...e.clipboardData.files].find(x => /^(image|video)\//.test(x.type)); if(f && !e.clipboardData.getData('text/plain')){ e.preventDefault(); takeFile(f); } });
 const hasFile = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
 addEventListener('dragover', e => { if(hasFile(e)){ e.preventDefault(); document.body.classList.add('drop'); } });
@@ -948,7 +982,7 @@ function guard(){ if(busy){ toast('Сэм ещё отвечает. Подожд�
 let tab = 'chats';
 function drawer(on){ $('drawer').classList.toggle('on', on); if(on){ $('find').value = ''; renderList(); } }
 function save(){ store.set('cur', cur); renderList(); }
-function reset(){ pending = null; pendVid = null; $('pinfo').textContent = ''; $('prev').classList.remove('on'); }
+function reset(){ pending = null; pendVid = null; $('pmore').innerHTML = ''; $('pinfo').textContent = ''; $('prev').classList.remove('on'); }
 function openChat(id){
   if(guard()) return; const c = chats.find(x => x.id === id); if(!c) return;
   if(id !== cur){ chats = chats.filter(x => x.msgs.length || x.id === id); cur = id; msgs = c.msgs; reset(); save(); render(); }
