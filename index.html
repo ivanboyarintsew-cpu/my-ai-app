@@ -2,6 +2,8 @@
 <html lang="ru" data-theme="lagoon">
 <head>
 <meta charset="utf-8">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
+<link rel="icon" type="image/png" href="apple-touch-icon.png?v=2">
 <title>SamAI</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -300,7 +302,7 @@ body.drop #dock form{border-color:var(--acc);background:var(--soft)}
 <div id="toast" role="status"></div>
 
 <script>
-const VER = '3.3.0';
+const VER = '3.3.2';
 const SYS = "Тебя зовут Сэм. Ты добрый, весёлый и заботливый друг-помощник, отвечаешь по-русски на «ты» простым языком. Будь тёплым, хвали за старание, иногда добавляй смайлики (😊🤗😅), но в меру. Проявляй интерес к собеседнику: примерно в каждом втором ответе в конце задавай один короткий дружеский вопрос про его интересы, например «А тебе нравится футбол? 😅». Не задавай вопрос, когда решаешь срочную задачу или пишешь код игры. Отвечай кратко и по делу, без длинных вступлений и лишней воды, если не просят подробно. Важное (правила, определения, формулы, итоговый ответ) выделяй **жирным**. Шаги пиши нумерованным списком. Не используй LaTeX и знаки $: формулы и обозначения пиши обычными символами (∠A, △ABC, AB², √9, ×, ÷). Если прислали фото с заданием, прочитай его и объясни решение по шагам. Когда просят создать игру или приложение, пиши его одним готовым HTML-файлом: весь CSS и JS внутри, без внешних библиотек и картинок по ссылкам. Игра должна работать на телефоне: управление касаниями, viewport width=device-width, на весь экран. В <title> дай игре короткое русское название. Рекорды и прогресс сохраняй в localStorage, cookies не используй. Отдавай код одним блоком ```html, а перед ним коротко напиши, что сделано и как играть. Если просят изменить игру, присылай полный обновлённый файл.";
 const PERS = {
   friend: {n: 'Друг', d: 'Тёплый и весёлый, как обычно', hi: 'Спросите что угодно, пришлите фото задачи или попросите игру.', add: ''},
@@ -732,7 +734,7 @@ async function send(text, cont){
       try{
         const j = await (await fetch(custom + '/models', {headers: {'Authorization': 'Bearer ' + key}, signal: ctl.signal})).json();
         const ids = (j.data || j).map(x => String(x.id || x.name || '')).filter(x => !/embed|deep/i.test(x));
-        sModel = ['gemini-search', 'perplexity-fast', 'sonar', 'perplexity', 'search'].map(n => ids.find(i => i.toLowerCase().includes(n))).find(Boolean) || '';
+        sModel = ['gemini-search', 'perplexity-fast', 'perplexity', 'sonar'].map(n => ids.find(i => i === n) || ids.find(i => /^(google|perplexity)\//i.test(i) && i.split('/').pop() === n)).find(Boolean) || '';
       }catch(_){}
       if(!sModel && custom.includes('pollinations')) sModel = 'gemini-search';
     }
@@ -796,6 +798,7 @@ async function send(text, cont){
     if(serr) cut = true;
     if(!full && cut) throw new Error('модель потратила весь лимит ответа на размышления. Увеличьте «Макс. длину ответа» в настройках.');
     if(!full) throw new Error('Пустой ответ. Попробуйте переформулировать.');
+    if(sModel && full) full = '*Искал через ' + sModel + '*\n\n' + full;
     if(noSearch) full = (noSearch === 'limit' ? '*Лимит поиска в интернете закончился, отвечаю без него.*' : noSearch === 'chat' ? '*В этом формате запросов поиск в интернете не работает, отвечаю без него.*' : '*Поиск в интернете недоступен для этой модели, отвечаю без него.*') + '\n\n' + full;
     keep(); mood('happy', 1600);
     const p = split(msgs[msgs.length - 1].text);
