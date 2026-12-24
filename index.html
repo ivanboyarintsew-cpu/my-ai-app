@@ -158,6 +158,8 @@ textarea::placeholder{color:var(--mute);opacity:1}
 .tools{display:flex;gap:2px;align-items:center}
 .tools .ib{color:var(--mute)}
 #web{width:auto;grid-auto-flow:column;gap:7px;padding:0 13px;border-radius:99px;font-size:15px;font-weight:650}
+#draw.on{background:var(--soft)}
+.pic{align-self:flex-start;width:min(100%,340px);flex:none}.pic img{width:100%;border-radius:18px;display:block}.pic button{margin-top:6px;padding:8px 16px;border-radius:999px;background:var(--soft);border:0;color:inherit;font:inherit}
 #web.on{background:var(--soft);color:var(--ink)}
 #mic.on{background:var(--hot);color:var(--hotink);animation:pulse 1.4s infinite}
 #send{margin-left:auto;background:var(--acc);color:var(--accink)}
@@ -252,7 +254,7 @@ body.drop #dock form{border-color:var(--acc);background:var(--soft)}
     <div class="tools">
       <button type="button" class="ib" id="attach" aria-label="Добавить фото или видео" data-i="clip"></button>
       <button type="button" class="ib" id="mic" aria-label="Сказать голосом" data-i="mic"></button>
-      <button type="button" class="ib" id="web" aria-pressed="false" data-i="globe"><span>Поиск</span></button>
+      <button type="button" class="ib" id="web" aria-pressed="false" data-i="globe"><span>Поиск</span></button><button type="button" class="ib" id="draw" aria-pressed="false" aria-label="Нарисовать картинку">🎨</button>
       <input id="file" type="file" accept="image/*,video/*" multiple hidden>
       <button class="ib" id="send" aria-label="Отправить"></button>
     </div>
@@ -286,6 +288,8 @@ body.drop #dock form{border-color:var(--acc);background:var(--soft)}
     <input id="model" type="text" autocomplete="off" placeholder="название модели" aria-label="Название модели" style="margin-top:8px;display:none">
     <label for="base" id="basel">Адрес API (только для посредников)</label>
     <input id="base" type="url" autocomplete="off" placeholder="https://api.openai.com/v1">
+    <label for="imgmodel">Модель для картинок 🎨 (ключ и адрес из OpenAI)</label>
+    <input id="imgmodel" type="text" autocomplete="off" placeholder="gpt-image-2.6-sunburst">
     <label for="fmt" id="fmtl">Формат запросов</label>
     <select id="fmt"><option value="responses">Responses (с поиском в интернете)</option><option value="chat">Chat Completions (совместимый)</option></select>
     <label for="maxtok" id="maxl">Макс. длина ответа (токены)</label>
@@ -302,7 +306,7 @@ body.drop #dock form{border-color:var(--acc);background:var(--soft)}
 <div id="toast" role="status"></div>
 
 <script>
-const VER = '3.3.2';
+const VER = '3.4.0';
 const SYS = "Тебя зовут Сэм. Ты добрый, весёлый и заботливый друг-помощник, отвечаешь по-русски на «ты» простым языком. Будь тёплым, хвали за старание, иногда добавляй смайлики (😊🤗😅), но в меру. Проявляй интерес к собеседнику: примерно в каждом втором ответе в конце задавай один короткий дружеский вопрос про его интересы, например «А тебе нравится футбол? 😅». Не задавай вопрос, когда решаешь срочную задачу или пишешь код игры. Отвечай кратко и по делу, без длинных вступлений и лишней воды, если не просят подробно. Важное (правила, определения, формулы, итоговый ответ) выделяй **жирным**. Шаги пиши нумерованным списком. Не используй LaTeX и знаки $: формулы и обозначения пиши обычными символами (∠A, △ABC, AB², √9, ×, ÷). Если прислали фото с заданием, прочитай его и объясни решение по шагам. Когда просят создать игру или приложение, пиши его одним готовым HTML-файлом: весь CSS и JS внутри, без внешних библиотек и картинок по ссылкам. Игра должна работать на телефоне: управление касаниями, viewport width=device-width, на весь экран. В <title> дай игре короткое русское название. Рекорды и прогресс сохраняй в localStorage, cookies не используй. Отдавай код одним блоком ```html, а перед ним коротко напиши, что сделано и как играть. Если просят изменить игру, присылай полный обновлённый файл.";
 const PERS = {
   friend: {n: 'Друг', d: 'Тёплый и весёлый, как обычно', hi: 'Спросите что угодно, пришлите фото задачи или попросите игру.', add: ''},
@@ -399,7 +403,7 @@ const openDb = () => new Promise(ok => {
 function dbRun(fn){ return new Promise((ok, no) => { const t = db.transaction('chats', 'readwrite'), q = fn(t.objectStore('chats')); t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error); }); }
 function saveChat(c){
   if(db){ dbRun(o => c.msgs.length ? o.put(c) : o.delete(c.id)).catch(noRoom); return; }
-  const lite = chats.filter(x => x.msgs.length).sort((x, y) => !!y.pin - !!x.pin).slice(0, 50).map(x => ({...x, msgs: x.msgs.slice(-30).map(m => ({...m, img: undefined, frames: undefined}))}));
+  const lite = chats.filter(x => x.msgs.length).sort((x, y) => !!y.pin - !!x.pin).slice(0, 50).map(x => ({...x, msgs: x.msgs.slice(-30).map(m => ({...m, img: undefined, frames: undefined, pic: undefined}))}));
   if(!store.set('chats', lite)) noRoom();
 }
 async function loadChats(){
@@ -423,7 +427,7 @@ async function loadChats(){
 }
 function persist(){
   const c = chats.find(x => x.id === cur); if(!c) return;
-  c.msgs = msgs.map(m => ({role: m.role, text: m.text, img: m.img || undefined, frames: m.video ? undefined : m.frames, photo: !!(m.img || m.photo), src: m.src, t: m.t, video: m.video, dur: m.dur, cut: m.cut}));
+  c.msgs = msgs.map(m => ({role: m.role, text: m.text, img: m.img || undefined, frames: m.video ? undefined : m.frames, pic: m.pic, photo: !!(m.img || m.photo), src: m.src, t: m.t, video: m.video, dur: m.dur, cut: m.cut}));
   c.title = titleOf(c.msgs); c.ts = Date.now();
   chats.sort((x, y) => y.ts - x.ts);
   saveChat(c); save();
@@ -628,10 +632,11 @@ function render(keep){
   msgs.forEach((m, n) => {
     if(m.t){ const dk = new Date(m.t).toDateString(); if(dk !== pd){ pd = dk; put(el('div', 'day', dayLabel(m.t))); } }
     if(m.role === 'user') addMe(m);
+    else if(m.pic) put(picCard(m.pic));
     else { const p = split(m.text), ask = msgs[n - 1]; if(p.text) addAI(p.text, m.src, m.t, n === msgs.length - 1); if(p.html !== null) put(p.open ? gameCard('', gameName(p.html, ask && ask.text), 'Не дописана, ' + kb(p.html), cur, n === msgs.length - 1 ? more : null) : gameCard(p.html, gameName(p.html, ask && ask.text), 'Готова, ' + kb(p.html), cur)); }
   });
   const last = msgs[msgs.length - 1];
-  if(last.role === 'model') addSuggest(last);
+  if(last.role === 'model' && !last.pic) addSuggest(last);
   l.scrollTop = top === null ? l.scrollHeight : top;
 }
 
@@ -661,6 +666,7 @@ function more(){ if(!guard()) send('', true); }
 async function send(text, cont){
   text = (text || '').trim();
   if(busy){ stopped = true; if(curCtl) curCtl.abort(); return; }
+  if(drawing && !cont && text && !pending) return draw(text);
   if(loading){ toast('Подождите, вложения ещё обрабатываются'); return; }
   if(!text && !pending && !cont) return;
   if(!key && cont){ openSettings(); return; }
@@ -909,6 +915,31 @@ addEventListener('drop', e => {
   if(/^(image|video)\//.test(f.type)) takeFile(f); else toast('Сюда можно добавить только фото или видео');
 });
 $('pdel').onclick = () => reset();
+let drawing = false, imgModel = store.get('imgmodel', 'gpt-image-2.6-sunburst');
+$('draw').onclick = () => { drawing = !drawing; $('draw').classList.toggle('on', drawing); $('draw').setAttribute('aria-pressed', drawing); if(drawing) $('inp').placeholder = 'Что нарисовать?'; else setWeb(); };
+function picCard(src){
+  const d = el('div', 'pic'), i = el('img'), b = el('button', '', 'Сохранить'); i.src = src; i.alt = 'Нарисованная картинка'; b.type = 'button';
+  b.onclick = async () => { try{ const f = new File([await (await fetch(src)).blob()], 'samai.png', {type: 'image/png'}); if(navigator.canShare && navigator.canShare({files: [f]})) await navigator.share({files: [f]}); else toast('Зажмите картинку, чтобы сохранить'); }catch(e){ if(e.name !== 'AbortError') toast('Зажмите картинку, чтобы сохранить'); } };
+  d.append(i, b); return d;
+}
+async function draw(text){
+  if(!keys.openai){ toast('Для картинок впишите ключ в настройках, сервис OpenAI'); openSettings(); return; }
+  const chat = cur, ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 180000);
+  curCtl = ctl; stopped = false; micOff(); busyUI(true); mood('think'); $('inp').value = ''; resize();
+  msgs.push({role: 'user', text, t: Date.now()}); persist(); render(); toast('Рисую, это может занять минуту…');
+  try{
+    const r = await fetch((bases.openai || 'https://api.openai.com/v1').replace(/\/+$/, '') + '/images/generations', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + keys.openai}, body: JSON.stringify({model: imgModel, prompt: text, n: 1, size: '1024x1024'})});
+    const j = await r.json().catch(() => ({}));
+    if(!r.ok) throw new Error((j.error && (j.error.message || j.error)) || 'Ошибка ' + r.status);
+    const x = (j.data || [])[0] || {}, pic = x.b64_json ? 'data:image/png;base64,' + x.b64_json : x.url;
+    if(!pic) throw new Error('Сервис не прислал картинку');
+    if(chat === cur){ msgs.push({role: 'model', text: 'Нарисовал картинку по запросу: ' + text, pic, t: Date.now()}); persist(); render(); }
+  }catch(e){
+    if(chat === cur){ msgs.pop(); persist(); render(); $('inp').value = text; resize(); }
+    toast(stopped ? 'Остановлено' : 'Не получилось нарисовать: ' + String(e.message).slice(0, 160));
+  }
+  clearTimeout(timer); busyUI(false); mood('');
+}
 function setWeb(){ $('web').classList.toggle('on', web); $('web').setAttribute('aria-pressed', web); $('inp').placeholder = web ? 'Найду в интернете…' : 'Спросите о чём угодно'; }
 $('web').onclick = () => { web = !web; store.set('web', web); setWeb(); };
 
@@ -920,7 +951,7 @@ function fillSettings(){
   $('basel').style.display = $('base').style.display = $('maxl').style.display = $('maxtok').style.display = oa || an ? '' : 'none';
   $('fmtl').style.display = $('fmt').style.display = oa ? '' : 'none';
   $('fastl').style.display = oa || an ? 'none' : '';
-  $('maxtok').value = maxTok; $('fmt').value = fmt; $('base').value = bases[sp] || '';
+  $('maxtok').value = maxTok; $('fmt').value = fmt; $('base').value = bases[sp] || ''; $('imgmodel').value = imgModel;
   $('base').placeholder = an ? 'https://api.anthropic.com' : 'https://api.openai.com/v1';
   $('keyl').textContent = 'Ключ ' + PNAME[sp] + ' API';
   $('key').placeholder = sp === 'gemini' ? 'AIza…' : an ? 'sk-ant-…' : 'sk-…';
@@ -969,7 +1000,7 @@ $('gear').onclick = openSettings;
 $('save').onclick = () => {
   if(guard()) return;
   takeForm(); prov = sp; key = keys[prov]; model = models[prov]; fast = $('fast').checked;
-  store.set('fast', fast); store.set('prov', prov); store.set('keys', keys); store.set('models', models); store.set('bases', bases); store.set('fmt', fmt); store.set('maxtok', maxTok);
+  store.set('fast', fast); store.set('prov', prov); store.set('keys', keys); store.set('models', models); store.set('bases', bases); store.set('fmt', fmt); store.set('maxtok', maxTok); imgModel = $('imgmodel').value.trim() || 'gpt-image-2.6-sunburst'; store.set('imgmodel', imgModel);
   setSub(); $('dlg').close(); if(!msgs.length) render(); toast('Сохранено');
 };
 $('clear').onclick = () => { if(guard()) return; if(!msgs.length){ toast('Чат и так пустой'); return; } $('dlg').close(); ask('Очистить чат?', 'Все сообщения и игры этого чата удалятся.', 'Очистить', () => { msgs = []; dropRecs(cur); persist(); render(); }); };
