@@ -158,8 +158,8 @@ textarea::placeholder{color:var(--mute);opacity:1}
 .tools{display:flex;gap:2px;align-items:center}
 .tools .ib{color:var(--mute)}
 #web{width:auto;grid-auto-flow:column;gap:7px;padding:0 13px;border-radius:99px;font-size:15px;font-weight:650}
-#draw.on{background:var(--soft)}
-.pic{align-self:flex-start;width:min(100%,340px);flex:none}.pic img{width:100%;border-radius:18px;display:block}.pic button{margin-top:6px;padding:8px 16px;border-radius:999px;background:var(--soft);border:0;color:inherit;font:inherit}
+#film.on,#draw.on{background:var(--soft);color:var(--acc)}
+.pic{align-self:flex-start;width:min(100%,340px);flex:none}.pic video{width:100%;border-radius:18px;display:block}.pic p{margin:0 0 6px}.pic img{width:100%;border-radius:18px;display:block}.pic button{margin-top:6px;padding:8px 16px;border-radius:999px;background:var(--soft);border:0;color:inherit;font:inherit}
 #web.on{background:var(--soft);color:var(--ink)}
 #mic.on{background:var(--hot);color:var(--hotink);animation:pulse 1.4s infinite}
 #send{margin-left:auto;background:var(--acc);color:var(--accink)}
@@ -254,7 +254,7 @@ body.drop #dock form{border-color:var(--acc);background:var(--soft)}
     <div class="tools">
       <button type="button" class="ib" id="attach" aria-label="Добавить фото или видео" data-i="clip"></button>
       <button type="button" class="ib" id="mic" aria-label="Сказать голосом" data-i="mic"></button>
-      <button type="button" class="ib" id="web" aria-pressed="false" data-i="globe"><span>Поиск</span></button><button type="button" class="ib" id="draw" aria-pressed="false" aria-label="Нарисовать картинку">🎨</button>
+      <button type="button" class="ib" id="web" aria-pressed="false" data-i="globe"><span>Поиск</span></button><button type="button" class="ib" id="draw" aria-pressed="false" aria-label="Нарисовать картинку" data-i="photo"></button><button type="button" class="ib" id="film" aria-pressed="false" aria-label="Сделать видео" data-i="film"></button>
       <input id="file" type="file" accept="image/*,video/*" multiple hidden>
       <button class="ib" id="send" aria-label="Отправить"></button>
     </div>
@@ -288,8 +288,14 @@ body.drop #dock form{border-color:var(--acc);background:var(--soft)}
     <input id="model" type="text" autocomplete="off" placeholder="название модели" aria-label="Название модели" style="margin-top:8px;display:none">
     <label for="base" id="basel">Адрес API (только для посредников)</label>
     <input id="base" type="url" autocomplete="off" placeholder="https://api.openai.com/v1">
-    <label for="imgmodel">Модель для картинок 🎨 (ключ и адрес из OpenAI)</label>
+    <label for="imgmodel">Модель для картинок 🎨</label>
     <input id="imgmodel" type="text" autocomplete="off" placeholder="gpt-image-2.6-sunburst">
+    <label for="vidmodel">Модель для видео 🎬</label>
+    <input id="vidmodel" type="text" autocomplete="off" placeholder="seedance-2.0">
+    <label for="mbase">Адрес для картинок и видео</label>
+    <input id="mbase" type="url" autocomplete="off" placeholder="https://apils.in/v1">
+    <label for="mkey">Ключ для картинок и видео</label>
+    <input id="mkey" type="password" autocomplete="off" placeholder="sk-apilsin-…">
     <label for="fmt" id="fmtl">Формат запросов</label>
     <select id="fmt"><option value="responses">Responses (с поиском в интернете)</option><option value="chat">Chat Completions (совместимый)</option></select>
     <label for="maxtok" id="maxl">Макс. длина ответа (токены)</label>
@@ -306,7 +312,7 @@ body.drop #dock form{border-color:var(--acc);background:var(--soft)}
 <div id="toast" role="status"></div>
 
 <script>
-const VER = '3.4.0';
+const VER = '3.5.1';
 const SYS = "Тебя зовут Сэм. Ты добрый, весёлый и заботливый друг-помощник, отвечаешь по-русски на «ты» простым языком. Будь тёплым, хвали за старание, иногда добавляй смайлики (😊🤗😅), но в меру. Проявляй интерес к собеседнику: примерно в каждом втором ответе в конце задавай один короткий дружеский вопрос про его интересы, например «А тебе нравится футбол? 😅». Не задавай вопрос, когда решаешь срочную задачу или пишешь код игры. Отвечай кратко и по делу, без длинных вступлений и лишней воды, если не просят подробно. Важное (правила, определения, формулы, итоговый ответ) выделяй **жирным**. Шаги пиши нумерованным списком. Не используй LaTeX и знаки $: формулы и обозначения пиши обычными символами (∠A, △ABC, AB², √9, ×, ÷). Если прислали фото с заданием, прочитай его и объясни решение по шагам. Когда просят создать игру или приложение, пиши его одним готовым HTML-файлом: весь CSS и JS внутри, без внешних библиотек и картинок по ссылкам. Игра должна работать на телефоне: управление касаниями, viewport width=device-width, на весь экран. В <title> дай игре короткое русское название. Рекорды и прогресс сохраняй в localStorage, cookies не используй. Отдавай код одним блоком ```html, а перед ним коротко напиши, что сделано и как играть. Если просят изменить игру, присылай полный обновлённый файл.";
 const PERS = {
   friend: {n: 'Друг', d: 'Тёплый и весёлый, как обычно', hi: 'Спросите что угодно, пришлите фото задачи или попросите игру.', add: ''},
@@ -317,6 +323,7 @@ const PERS = {
 const THEMES = {lagoon: 'Лагуна', sunset: 'Закат', berry: 'Ягода', meadow: 'Луг', space: 'Космос'};
 const IDEAS = ['Объясни признаки равенства треугольников', 'Почему небо голубое, а закат красный?', 'Загадай мне загадку, а я попробую отгадать', 'Расскажи три факта о космосе, в которые трудно поверить', 'Сочини короткую историю про кота-детектива', 'Устрой мне викторину из пяти вопросов', 'Научи меня одному фокусу с монеткой', 'Что приготовить из яиц, сыра и хлеба?', 'Как запомнить таблицу умножения на 7?', 'Сделай игру, где надо ловить падающие звёзды', 'Придумай мне задание на сегодня, чтобы день стал интереснее'];
 const ICONS = {
+  photo: 'M12 5H4v15h15v-8M4 17l5-5 5 5 2-2 3 3M18 3v6M15 6h6', film: 'M3 7h12v10H3zM15 10.5l6-3.5v10l-6-3.5',
   pin: 'M9 4h6l-1 6 3.5 3.5h-11L10 10zM12 13.5V21', share: 'M12 15V4M8 8l4-4 4 4M6 12H5v8h14v-8h-1',
   menu: 'M4 7h16M4 12h11M4 17h16', gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.8v4.4M9 14.8v4.4', x: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14',
   clip: 'M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.4 3.4 0 0 1 4.8 4.8l-8.5 8.4a1.7 1.7 0 0 1-2.4-2.4l7.8-7.7',
@@ -427,7 +434,7 @@ async function loadChats(){
 }
 function persist(){
   const c = chats.find(x => x.id === cur); if(!c) return;
-  c.msgs = msgs.map(m => ({role: m.role, text: m.text, img: m.img || undefined, frames: m.video ? undefined : m.frames, pic: m.pic, photo: !!(m.img || m.photo), src: m.src, t: m.t, video: m.video, dur: m.dur, cut: m.cut}));
+  c.msgs = msgs.map(m => ({role: m.role, text: m.text, img: m.img || undefined, frames: m.video ? undefined : m.frames, pic: m.pic, job: m.job, clip: m.clip, photo: !!(m.img || m.photo), src: m.src, t: m.t, video: m.video, dur: m.dur, cut: m.cut}));
   c.title = titleOf(c.msgs); c.ts = Date.now();
   chats.sort((x, y) => y.ts - x.ts);
   saveChat(c); save();
@@ -633,10 +640,11 @@ function render(keep){
     if(m.t){ const dk = new Date(m.t).toDateString(); if(dk !== pd){ pd = dk; put(el('div', 'day', dayLabel(m.t))); } }
     if(m.role === 'user') addMe(m);
     else if(m.pic) put(picCard(m.pic));
+    else if(m.job || m.clip) put(videoCard(m));
     else { const p = split(m.text), ask = msgs[n - 1]; if(p.text) addAI(p.text, m.src, m.t, n === msgs.length - 1); if(p.html !== null) put(p.open ? gameCard('', gameName(p.html, ask && ask.text), 'Не дописана, ' + kb(p.html), cur, n === msgs.length - 1 ? more : null) : gameCard(p.html, gameName(p.html, ask && ask.text), 'Готова, ' + kb(p.html), cur)); }
   });
   const last = msgs[msgs.length - 1];
-  if(last.role === 'model' && !last.pic) addSuggest(last);
+  if(last.role === 'model' && !last.pic && !last.job && !last.clip) addSuggest(last);
   l.scrollTop = top === null ? l.scrollHeight : top;
 }
 
@@ -667,6 +675,7 @@ async function send(text, cont){
   text = (text || '').trim();
   if(busy){ stopped = true; if(curCtl) curCtl.abort(); return; }
   if(drawing && !cont && text && !pending) return draw(text);
+  if(filming && !cont && text && !pending) return film(text);
   if(loading){ toast('Подождите, вложения ещё обрабатываются'); return; }
   if(!text && !pending && !cont) return;
   if(!key && cont){ openSettings(); return; }
@@ -916,19 +925,19 @@ addEventListener('drop', e => {
 });
 $('pdel').onclick = () => reset();
 let drawing = false, imgModel = store.get('imgmodel', 'gpt-image-2.6-sunburst');
-$('draw').onclick = () => { drawing = !drawing; $('draw').classList.toggle('on', drawing); $('draw').setAttribute('aria-pressed', drawing); if(drawing) $('inp').placeholder = 'Что нарисовать?'; else setWeb(); };
+$('draw').onclick = () => { if(filming) $('film').onclick(); drawing = !drawing; $('draw').classList.toggle('on', drawing); $('draw').setAttribute('aria-pressed', drawing); if(drawing) $('inp').placeholder = 'Что нарисовать?'; else setWeb(); };
 function picCard(src){
   const d = el('div', 'pic'), i = el('img'), b = el('button', '', 'Сохранить'); i.src = src; i.alt = 'Нарисованная картинка'; b.type = 'button';
   b.onclick = async () => { try{ const f = new File([await (await fetch(src)).blob()], 'samai.png', {type: 'image/png'}); if(navigator.canShare && navigator.canShare({files: [f]})) await navigator.share({files: [f]}); else toast('Зажмите картинку, чтобы сохранить'); }catch(e){ if(e.name !== 'AbortError') toast('Зажмите картинку, чтобы сохранить'); } };
   d.append(i, b); return d;
 }
 async function draw(text){
-  if(!keys.openai){ toast('Для картинок впишите ключ в настройках, сервис OpenAI'); openSettings(); return; }
+  if(!media().key){ toast('Для картинок впишите ключ в настройках, сервис OpenAI'); openSettings(); return; }
   const chat = cur, ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 180000);
   curCtl = ctl; stopped = false; micOff(); busyUI(true); mood('think'); $('inp').value = ''; resize();
   msgs.push({role: 'user', text, t: Date.now()}); persist(); render(); toast('Рисую, это может занять минуту…');
   try{
-    const r = await fetch((bases.openai || 'https://api.openai.com/v1').replace(/\/+$/, '') + '/images/generations', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + keys.openai}, body: JSON.stringify({model: imgModel, prompt: text, n: 1, size: '1024x1024'})});
+    const r = await fetch(media().base + '/images/generations', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + media().key}, body: JSON.stringify({model: imgModel, prompt: text, n: 1, size: '1024x1024'})});
     const j = await r.json().catch(() => ({}));
     if(!r.ok) throw new Error((j.error && (j.error.message || j.error)) || 'Ошибка ' + r.status);
     const x = (j.data || [])[0] || {}, pic = x.b64_json ? 'data:image/png;base64,' + x.b64_json : x.url;
@@ -937,6 +946,58 @@ async function draw(text){
   }catch(e){
     if(chat === cur){ msgs.pop(); persist(); render(); $('inp').value = text; resize(); }
     toast(stopped ? 'Остановлено' : 'Не получилось нарисовать: ' + String(e.message).slice(0, 160));
+  }
+  clearTimeout(timer); busyUI(false); mood('');
+}
+let filming = false, vidModel = store.get('vidmodel', 'seedance-2.0'), mBase = store.get('mbase', ''), mKey = store.get('mkey', '');
+const clips = new Map();
+const media = () => ({key: mKey || keys.openai, base: (mBase || (mKey ? 'https://apils.in/v1' : bases.openai) || 'https://api.openai.com/v1').replace(/\/+$/, '')});
+$('film').onclick = () => { if(drawing) $('draw').onclick(); filming = !filming; $('film').classList.toggle('on', filming); $('film').setAttribute('aria-pressed', filming); if(filming) $('inp').placeholder = 'Какое видео сделать?'; else setWeb(); };
+const videoUrl = j => j.url || j.video_url || j.output_url || (j.content && j.content.video_url) || (j.data && j.data[0] && j.data[0].url) || (j.output && j.output.url);
+function videoCard(m){
+  const d = el('div', 'pic'), note = el('p', '', 'Видео готовится, это займёт несколько минут…'), btn = el('button', '', 'Проверить'); btn.type = 'button';
+  let timer;
+  const show = src => {
+    const v = el('video'), save = el('button', '', 'Сохранить'); v.src = src; v.controls = true; v.playsInline = true; save.type = 'button';
+    save.onclick = async () => { try{ const f = new File([await (await fetch(src)).blob()], 'samai.mp4', {type: 'video/mp4'}); if(navigator.canShare && navigator.canShare({files: [f]})) await navigator.share({files: [f]}); else window.open(src); }catch(e){ if(e.name !== 'AbortError') window.open(src); } };
+    d.innerHTML = ''; d.append(v, save);
+  };
+  const check = async () => {
+    clearTimeout(timer);
+    try{
+      const {key, base} = media(), auth = {headers: {'Authorization': 'Bearer ' + key}}, url = base + '/videos/' + encodeURIComponent(m.job);
+      const r = await fetch(url, auth), j = await r.json();
+      if(!r.ok) throw new Error((j.error && j.error.message) || 'Ошибка ' + r.status);
+      const st = String(j.status || '').toLowerCase();
+      if(/fail|error|cancel|expired/.test(st)){ note.textContent = 'Видео не получилось: ' + String((j.error && j.error.message) || st).slice(0, 160); btn.remove(); return; }
+      let src = videoUrl(j);
+      if(!src && /complete|succe|done/.test(st)){ const c = await fetch(url + '/content', auth); if(!c.ok) throw new Error('Не удалось скачать видео'); src = URL.createObjectURL(await c.blob()); }
+      if(src){ clips.set(m.job, src); show(src); return; }
+      note.textContent = 'Видео готовится' + (j.progress ? ': ' + j.progress + '%' : '…');
+    }catch(e){ note.textContent = 'Пока не удалось проверить: ' + String(e.message).slice(0, 120); }
+    if(d.isConnected) timer = setTimeout(check, 10000);
+  };
+  const ready = m.clip || clips.get(m.job);
+  if(ready) show(ready); else { btn.onclick = check; d.append(note, btn); timer = setTimeout(check, 3000); }
+  return d;
+}
+async function film(text){
+  if(!media().key){ toast('Впишите в настройках ключ для картинок и видео'); openSettings(); return; }
+  if(!confirm('Видео платное: 5 секунд в 720p на Seedance 2.0 стоят около $1,15 (на 2.5 около $1,85). Создать?')) return;
+  const chat = cur, ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 300000);
+  curCtl = ctl; stopped = false; micOff(); busyUI(true); mood('think'); $('inp').value = ''; resize();
+  msgs.push({role: 'user', text, t: Date.now()}); persist(); render();
+  try{
+    const {key, base} = media();
+    const r = await fetch(base + '/videos', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key}, body: JSON.stringify({model: vidModel, prompt: text, seconds: '5', size: '1280x720'})});
+    const j = await r.json().catch(() => ({}));
+    if(!r.ok) throw new Error((j.error && (j.error.message || j.error)) || 'Ошибка ' + r.status);
+    const clip = videoUrl(j), job = j.id || j.task_id;
+    if(!clip && !job) throw new Error('Сервис не прислал номер задачи');
+    if(chat === cur){ msgs.push({role: 'model', text: 'Сделал видео по запросу: ' + text, job, clip, t: Date.now()}); persist(); render(); }
+  }catch(e){
+    if(chat === cur){ msgs.pop(); persist(); render(); $('inp').value = text; resize(); }
+    toast('Не получилось: ' + String(e.message).slice(0, 160));
   }
   clearTimeout(timer); busyUI(false); mood('');
 }
@@ -951,7 +1012,7 @@ function fillSettings(){
   $('basel').style.display = $('base').style.display = $('maxl').style.display = $('maxtok').style.display = oa || an ? '' : 'none';
   $('fmtl').style.display = $('fmt').style.display = oa ? '' : 'none';
   $('fastl').style.display = oa || an ? 'none' : '';
-  $('maxtok').value = maxTok; $('fmt').value = fmt; $('base').value = bases[sp] || ''; $('imgmodel').value = imgModel;
+  $('maxtok').value = maxTok; $('fmt').value = fmt; $('base').value = bases[sp] || ''; $('imgmodel').value = imgModel; $('vidmodel').value = vidModel; $('mbase').value = mBase; $('mkey').value = mKey;
   $('base').placeholder = an ? 'https://api.anthropic.com' : 'https://api.openai.com/v1';
   $('keyl').textContent = 'Ключ ' + PNAME[sp] + ' API';
   $('key').placeholder = sp === 'gemini' ? 'AIza…' : an ? 'sk-ant-…' : 'sk-…';
@@ -1000,7 +1061,7 @@ $('gear').onclick = openSettings;
 $('save').onclick = () => {
   if(guard()) return;
   takeForm(); prov = sp; key = keys[prov]; model = models[prov]; fast = $('fast').checked;
-  store.set('fast', fast); store.set('prov', prov); store.set('keys', keys); store.set('models', models); store.set('bases', bases); store.set('fmt', fmt); store.set('maxtok', maxTok); imgModel = $('imgmodel').value.trim() || 'gpt-image-2.6-sunburst'; store.set('imgmodel', imgModel);
+  store.set('fast', fast); store.set('prov', prov); store.set('keys', keys); store.set('models', models); store.set('bases', bases); store.set('fmt', fmt); store.set('maxtok', maxTok); imgModel = $('imgmodel').value.trim() || 'gpt-image-2.6-sunburst'; store.set('imgmodel', imgModel); vidModel = $('vidmodel').value.trim() || 'seedance-2.0'; mBase = $('mbase').value.trim(); mKey = $('mkey').value.trim(); store.set('vidmodel', vidModel); store.set('mbase', mBase); store.set('mkey', mKey);
   setSub(); $('dlg').close(); if(!msgs.length) render(); toast('Сохранено');
 };
 $('clear').onclick = () => { if(guard()) return; if(!msgs.length){ toast('Чат и так пустой'); return; } $('dlg').close(); ask('Очистить чат?', 'Все сообщения и игры этого чата удалятся.', 'Очистить', () => { msgs = []; dropRecs(cur); persist(); render(); }); };
