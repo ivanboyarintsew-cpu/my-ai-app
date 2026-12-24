@@ -296,6 +296,14 @@ body.drop #dock form{border-color:var(--acc);background:var(--soft)}
     <input id="mbase" type="url" autocomplete="off" placeholder="https://apils.in/v1">
     <label for="mkey">Ключ для картинок и видео</label>
     <input id="mkey" type="password" autocomplete="off" placeholder="sk-apilsin-…">
+    <label for="ttsmodel">Модель озвучки (пусто = голос телефона)</label>
+    <input id="ttsmodel" type="text" autocomplete="off" placeholder="tts-1">
+    <label for="ttsvoice">Голос озвучки</label>
+    <input id="ttsvoice" type="text" autocomplete="off" placeholder="alloy">
+    <label for="vsec">Длительность видео, секунд (4–15)</label>
+    <input id="vsec" type="number" inputmode="numeric" min="4" max="15" step="1">
+    <label for="vres">Разрешение видео</label>
+    <select id="vres"><option value="480p">480p (дешевле всего)</option><option value="720p">720p</option><option value="1080p">1080p (дороже)</option></select>
     <label for="fmt" id="fmtl">Формат запросов</label>
     <select id="fmt"><option value="responses">Responses (с поиском в интернете)</option><option value="chat">Chat Completions (совместимый)</option></select>
     <label for="maxtok" id="maxl">Макс. длина ответа (токены)</label>
@@ -312,7 +320,7 @@ body.drop #dock form{border-color:var(--acc);background:var(--soft)}
 <div id="toast" role="status"></div>
 
 <script>
-const VER = '3.5.1';
+const VER = '3.6.1';
 const SYS = "Тебя зовут Сэм. Ты добрый, весёлый и заботливый друг-помощник, отвечаешь по-русски на «ты» простым языком. Будь тёплым, хвали за старание, иногда добавляй смайлики (😊🤗😅), но в меру. Проявляй интерес к собеседнику: примерно в каждом втором ответе в конце задавай один короткий дружеский вопрос про его интересы, например «А тебе нравится футбол? 😅». Не задавай вопрос, когда решаешь срочную задачу или пишешь код игры. Отвечай кратко и по делу, без длинных вступлений и лишней воды, если не просят подробно. Важное (правила, определения, формулы, итоговый ответ) выделяй **жирным**. Шаги пиши нумерованным списком. Не используй LaTeX и знаки $: формулы и обозначения пиши обычными символами (∠A, △ABC, AB², √9, ×, ÷). Если прислали фото с заданием, прочитай его и объясни решение по шагам. Когда просят создать игру или приложение, пиши его одним готовым HTML-файлом: весь CSS и JS внутри, без внешних библиотек и картинок по ссылкам. Игра должна работать на телефоне: управление касаниями, viewport width=device-width, на весь экран. В <title> дай игре короткое русское название. Рекорды и прогресс сохраняй в localStorage, cookies не используй. Отдавай код одним блоком ```html, а перед ним коротко напиши, что сделано и как играть. Если просят изменить игру, присылай полный обновлённый файл.";
 const PERS = {
   friend: {n: 'Друг', d: 'Тёплый и весёлый, как обычно', hi: 'Спросите что угодно, пришлите фото задачи или попросите игру.', add: ''},
@@ -434,7 +442,7 @@ async function loadChats(){
 }
 function persist(){
   const c = chats.find(x => x.id === cur); if(!c) return;
-  c.msgs = msgs.map(m => ({role: m.role, text: m.text, img: m.img || undefined, frames: m.video ? undefined : m.frames, pic: m.pic, job: m.job, clip: m.clip, photo: !!(m.img || m.photo), src: m.src, t: m.t, video: m.video, dur: m.dur, cut: m.cut}));
+  c.msgs = msgs.map(m => ({role: m.role, text: m.text, img: m.img || undefined, frames: m.video ? undefined : m.frames, pic: m.pic, job: m.job, model: m.model, clip: m.clip, photo: !!(m.img || m.photo), src: m.src, t: m.t, video: m.video, dur: m.dur, cut: m.cut}));
   c.title = titleOf(c.msgs); c.ts = Date.now();
   chats.sort((x, y) => y.ts - x.ts);
   saveChat(c); save();
@@ -501,10 +509,26 @@ $('feed').addEventListener('click', e => { const b = e.target.closest('[data-cop
 
 /* ---------- Озвучка ответов ---------- */
 let voiceBtn = null;
-function hush(){ if(window.speechSynthesis) speechSynthesis.cancel(); if(voiceBtn){ voiceBtn.classList.remove('on'); voiceBtn = null; } }
+function hush(){ if(curTts){ curTts.abort(); curTts = null; } if(ttsAudio){ ttsAudio.pause(); ttsAudio = null; } if(window.speechSynthesis) speechSynthesis.cancel(); if(voiceBtn){ voiceBtn.classList.remove('on'); voiceBtn = null; } }
 function speak(text, b){
   if(voiceBtn === b){ hush(); return; }
   hush();
+  if(ttsModel && media().key){
+    const plain0 = tex(text.replace(/```[\s\S]*?(```|$)/g, ' ').replace(/https?:\/\/\S+/g, '')).replace(/[*#`_>|]/g, '').replace(/\p{Extended_Pictographic}/gu, '').trim();
+    if(plain0){
+      voiceBtn = b; b.classList.add('on');
+      const ctl = new AbortController(); curTts = ctl;
+      fetch(media().base + '/audio/speech', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + media().key}, body: JSON.stringify({model: ttsModel, voice: ttsVoice, input: plain0.slice(0, 4000), response_format: 'mp3'})})
+        .then(r => { if(!r.ok) throw new Error('tts ' + r.status); return r.blob(); })
+        .then(blob => { if(voiceBtn !== b) return; ttsAudio = new Audio(URL.createObjectURL(blob)); ttsAudio.onended = () => { if(voiceBtn === b) hush(); }; return ttsAudio.play(); })
+        .catch(e => { if(e.name === 'AbortError' || voiceBtn !== b) return; speakPhone(text, b); });
+      return;
+    }
+  }
+  speakPhone(text, b);
+}
+let curTts = null;
+function speakPhone(text, b){
   const plain = tex(text.replace(/```[\s\S]*?(```|$)/g, ' ').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/https?:\/\/\S+/g, '')).replace(/[*#`_>|]/g, '').replace(/\p{Extended_Pictographic}/gu, '');
   const bits = (plain.match(/[^.!?\n]+[.!?]*/g) || []).map(x => x.trim()).filter(x => /[\p{L}\d]/u.test(x)); if(!bits.length) return;
   const ru = speechSynthesis.getVoices().find(v => /^ru/i.test(v.lang));
@@ -949,7 +973,7 @@ async function draw(text){
   }
   clearTimeout(timer); busyUI(false); mood('');
 }
-let filming = false, vidModel = store.get('vidmodel', 'seedance-2.0'), mBase = store.get('mbase', ''), mKey = store.get('mkey', '');
+let filming = false, vidModel = store.get('vidmodel', 'seedance-2.0'), mBase = store.get('mbase', ''), mKey = store.get('mkey', ''), vSec = store.get('vsec', 5), vRes = store.get('vres', '720p'), ttsModel = store.get('ttsmodel', ''), ttsVoice = store.get('ttsvoice', 'alloy'); let ttsAudio = null;
 const clips = new Map();
 const media = () => ({key: mKey || keys.openai, base: (mBase || (mKey ? 'https://apils.in/v1' : bases.openai) || 'https://api.openai.com/v1').replace(/\/+$/, '')});
 $('film').onclick = () => { if(drawing) $('draw').onclick(); filming = !filming; $('film').classList.toggle('on', filming); $('film').setAttribute('aria-pressed', filming); if(filming) $('inp').placeholder = 'Какое видео сделать?'; else setWeb(); };
@@ -965,13 +989,13 @@ function videoCard(m){
   const check = async () => {
     clearTimeout(timer);
     try{
-      const {key, base} = media(), auth = {headers: {'Authorization': 'Bearer ' + key}}, url = base + '/videos/' + encodeURIComponent(m.job);
+      const {key, base} = media(), auth = {headers: {'Authorization': 'Bearer ' + key}}, url = base + '/videos/' + encodeURIComponent(m.job) + '?model=' + encodeURIComponent(m.model || vidModel);
       const r = await fetch(url, auth), j = await r.json();
       if(!r.ok) throw new Error((j.error && j.error.message) || 'Ошибка ' + r.status);
       const st = String(j.status || '').toLowerCase();
       if(/fail|error|cancel|expired/.test(st)){ note.textContent = 'Видео не получилось: ' + String((j.error && j.error.message) || st).slice(0, 160); btn.remove(); return; }
       let src = videoUrl(j);
-      if(!src && /complete|succe|done/.test(st)){ const c = await fetch(url + '/content', auth); if(!c.ok) throw new Error('Не удалось скачать видео'); src = URL.createObjectURL(await c.blob()); }
+      if(!src && /complete|succe|done/.test(st)){ const c = await fetch(base + '/videos/' + encodeURIComponent(m.job) + '/content?model=' + encodeURIComponent(m.model || vidModel), auth); if(!c.ok) throw new Error('Не удалось скачать видео'); src = URL.createObjectURL(await c.blob()); }
       if(src){ clips.set(m.job, src); show(src); return; }
       note.textContent = 'Видео готовится' + (j.progress ? ': ' + j.progress + '%' : '…');
     }catch(e){ note.textContent = 'Пока не удалось проверить: ' + String(e.message).slice(0, 120); }
@@ -983,18 +1007,19 @@ function videoCard(m){
 }
 async function film(text){
   if(!media().key){ toast('Впишите в настройках ключ для картинок и видео'); openSettings(); return; }
-  if(!confirm('Видео платное: 5 секунд в 720p на Seedance 2.0 стоят около $1,15 (на 2.5 около $1,85). Создать?')) return;
+  const rate = {'480p': 0.11, '720p': 0.23, '1080p': 0.57}[vRes] || 0.23, cost = (rate * vSec).toFixed(2);
+  if(!confirm('Видео платное: ' + vSec + ' с в ' + vRes + ' на ' + vidModel + ' стоит около $' + cost + '. Создать?')) return;
   const chat = cur, ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 300000);
   curCtl = ctl; stopped = false; micOff(); busyUI(true); mood('think'); $('inp').value = ''; resize();
   msgs.push({role: 'user', text, t: Date.now()}); persist(); render();
   try{
     const {key, base} = media();
-    const r = await fetch(base + '/videos', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key}, body: JSON.stringify({model: vidModel, prompt: text, seconds: '5', size: '1280x720'})});
+    const r = await fetch(base + '/videos', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key}, body: JSON.stringify({model: vidModel, prompt: text, seconds: String(vSec), size: vRes === '480p' ? '854x480' : vRes === '1080p' ? '1920x1080' : '1280x720', resolution: vRes})});
     const j = await r.json().catch(() => ({}));
     if(!r.ok) throw new Error((j.error && (j.error.message || j.error)) || 'Ошибка ' + r.status);
     const clip = videoUrl(j), job = j.id || j.task_id;
     if(!clip && !job) throw new Error('Сервис не прислал номер задачи');
-    if(chat === cur){ msgs.push({role: 'model', text: 'Сделал видео по запросу: ' + text, job, clip, t: Date.now()}); persist(); render(); }
+    if(chat === cur){ msgs.push({role: 'model', text: 'Сделал видео по запросу: ' + text, job, model: vidModel, clip, t: Date.now()}); persist(); render(); }
   }catch(e){
     if(chat === cur){ msgs.pop(); persist(); render(); $('inp').value = text; resize(); }
     toast('Не получилось: ' + String(e.message).slice(0, 160));
@@ -1012,7 +1037,7 @@ function fillSettings(){
   $('basel').style.display = $('base').style.display = $('maxl').style.display = $('maxtok').style.display = oa || an ? '' : 'none';
   $('fmtl').style.display = $('fmt').style.display = oa ? '' : 'none';
   $('fastl').style.display = oa || an ? 'none' : '';
-  $('maxtok').value = maxTok; $('fmt').value = fmt; $('base').value = bases[sp] || ''; $('imgmodel').value = imgModel; $('vidmodel').value = vidModel; $('mbase').value = mBase; $('mkey').value = mKey;
+  $('maxtok').value = maxTok; $('fmt').value = fmt; $('base').value = bases[sp] || ''; $('imgmodel').value = imgModel; $('vidmodel').value = vidModel; $('mbase').value = mBase; $('mkey').value = mKey; $('vsec').value = vSec; $('ttsmodel').value = ttsModel; $('ttsvoice').value = ttsVoice; $('vres').value = vRes;
   $('base').placeholder = an ? 'https://api.anthropic.com' : 'https://api.openai.com/v1';
   $('keyl').textContent = 'Ключ ' + PNAME[sp] + ' API';
   $('key').placeholder = sp === 'gemini' ? 'AIza…' : an ? 'sk-ant-…' : 'sk-…';
@@ -1061,7 +1086,7 @@ $('gear').onclick = openSettings;
 $('save').onclick = () => {
   if(guard()) return;
   takeForm(); prov = sp; key = keys[prov]; model = models[prov]; fast = $('fast').checked;
-  store.set('fast', fast); store.set('prov', prov); store.set('keys', keys); store.set('models', models); store.set('bases', bases); store.set('fmt', fmt); store.set('maxtok', maxTok); imgModel = $('imgmodel').value.trim() || 'gpt-image-2.6-sunburst'; store.set('imgmodel', imgModel); vidModel = $('vidmodel').value.trim() || 'seedance-2.0'; mBase = $('mbase').value.trim(); mKey = $('mkey').value.trim(); store.set('vidmodel', vidModel); store.set('mbase', mBase); store.set('mkey', mKey);
+  store.set('fast', fast); store.set('prov', prov); store.set('keys', keys); store.set('models', models); store.set('bases', bases); store.set('fmt', fmt); store.set('maxtok', maxTok); imgModel = $('imgmodel').value.trim() || 'gpt-image-2.6-sunburst'; store.set('imgmodel', imgModel); vidModel = $('vidmodel').value.trim() || 'seedance-2.0'; mBase = $('mbase').value.trim(); mKey = $('mkey').value.trim(); store.set('vidmodel', vidModel); store.set('mbase', mBase); store.set('mkey', mKey); vSec = Math.min(15, Math.max(4, parseInt($('vsec').value) || 5)); vRes = $('vres').value; ttsModel = $('ttsmodel').value.trim(); ttsVoice = $('ttsvoice').value.trim() || 'alloy'; store.set('ttsmodel', ttsModel); store.set('ttsvoice', ttsVoice); store.set('vsec', vSec); store.set('vres', vRes);
   setSub(); $('dlg').close(); if(!msgs.length) render(); toast('Сохранено');
 };
 $('clear').onclick = () => { if(guard()) return; if(!msgs.length){ toast('Чат и так пустой'); return; } $('dlg').close(); ask('Очистить чат?', 'Все сообщения и игры этого чата удалятся.', 'Очистить', () => { msgs = []; dropRecs(cur); persist(); render(); }); };
