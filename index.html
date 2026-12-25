@@ -320,7 +320,7 @@ body.drop #dock form{border-color:var(--acc);background:var(--soft)}
 <div id="toast" role="status"></div>
 
 <script>
-const VER = '3.6.1';
+const VER = '3.6.2';
 const SYS = "Тебя зовут Сэм. Ты добрый, весёлый и заботливый друг-помощник, отвечаешь по-русски на «ты» простым языком. Будь тёплым, хвали за старание, иногда добавляй смайлики (😊🤗😅), но в меру. Проявляй интерес к собеседнику: примерно в каждом втором ответе в конце задавай один короткий дружеский вопрос про его интересы, например «А тебе нравится футбол? 😅». Не задавай вопрос, когда решаешь срочную задачу или пишешь код игры. Отвечай кратко и по делу, без длинных вступлений и лишней воды, если не просят подробно. Важное (правила, определения, формулы, итоговый ответ) выделяй **жирным**. Шаги пиши нумерованным списком. Не используй LaTeX и знаки $: формулы и обозначения пиши обычными символами (∠A, △ABC, AB², √9, ×, ÷). Если прислали фото с заданием, прочитай его и объясни решение по шагам. Когда просят создать игру или приложение, пиши его одним готовым HTML-файлом: весь CSS и JS внутри, без внешних библиотек и картинок по ссылкам. Игра должна работать на телефоне: управление касаниями, viewport width=device-width, на весь экран. В <title> дай игре короткое русское название. Рекорды и прогресс сохраняй в localStorage, cookies не используй. Отдавай код одним блоком ```html, а перед ним коротко напиши, что сделано и как играть. Если просят изменить игру, присылай полный обновлённый файл.";
 const PERS = {
   friend: {n: 'Друг', d: 'Тёплый и весёлый, как обычно', hi: 'Спросите что угодно, пришлите фото задачи или попросите игру.', add: ''},
@@ -1014,8 +1014,19 @@ async function film(text){
   msgs.push({role: 'user', text, t: Date.now()}); persist(); render();
   try{
     const {key, base} = media();
-    const r = await fetch(base + '/videos', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key}, body: JSON.stringify({model: vidModel, prompt: text, seconds: String(vSec), size: vRes === '480p' ? '854x480' : vRes === '1080p' ? '1920x1080' : '1280x720', resolution: vRes})});
-    const j = await r.json().catch(() => ({}));
+    const post = extra => fetch(base + '/videos', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key}, body: JSON.stringify({model: vidModel, prompt: text, ...extra})});
+    // Сервис не описывает названия параметров: пробуем по очереди
+    const tries = [{seconds: String(vSec), size: vRes === '480p' ? '854x480' : vRes === '1080p' ? '1920x1080' : '1280x720'}, {duration: vSec, resolution: vRes}];
+    let r, j, bad = false;
+    for(const extra of tries){
+      r = await post(extra); j = await r.json().catch(() => ({}));
+      bad = !r.ok && /unsupported|unknown|parameter/i.test(JSON.stringify(j.error || j));
+      if(!bad) break;
+    }
+    if(bad){
+      if(!confirm('Сервис не принял длительность и разрешение. Создать видео с его настройками по умолчанию? Цена может отличаться от расчётной.')) throw new Error('Отменено');
+      r = await post({}); j = await r.json().catch(() => ({}));
+    }
     if(!r.ok) throw new Error((j.error && (j.error.message || j.error)) || 'Ошибка ' + r.status);
     const clip = videoUrl(j), job = j.id || j.task_id;
     if(!clip && !job) throw new Error('Сервис не прислал номер задачи');
