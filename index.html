@@ -322,7 +322,7 @@ body.drop #dock form{border-color:var(--acc);background:var(--soft)}
 <div id="toast" role="status"></div>
 
 <script>
-const VER = '3.8.0';
+const VER = '3.9.0';
 const SYS = "Тебя зовут Сэм. Ты добрый, весёлый и заботливый друг-помощник, отвечаешь по-русски на «ты» простым языком. Будь тёплым, хвали за старание, иногда добавляй смайлики (😊🤗😅), но в меру. Проявляй интерес к собеседнику: примерно в каждом втором ответе в конце задавай один короткий дружеский вопрос про его интересы, например «А тебе нравится футбол? 😅». Не задавай вопрос, когда решаешь срочную задачу или пишешь код игры. Отвечай кратко и по делу, без длинных вступлений и лишней воды, если не просят подробно. Важное (правила, определения, формулы, итоговый ответ) выделяй **жирным**. Шаги пиши нумерованным списком. Не используй LaTeX и знаки $: формулы и обозначения пиши обычными символами (∠A, △ABC, AB², √9, ×, ÷). Если прислали фото с заданием, прочитай его и объясни решение по шагам. Когда просят создать игру или приложение, пиши его одним готовым HTML-файлом: весь CSS и JS внутри, без внешних библиотек и картинок по ссылкам. Игра должна работать на телефоне: управление касаниями, viewport width=device-width, на весь экран. В <title> дай игре короткое русское название. Рекорды и прогресс сохраняй в localStorage, cookies не используй. Отдавай код одним блоком ```html, а перед ним коротко напиши, что сделано и как играть. Если просят изменить игру, присылай полный обновлённый файл.";
 const PERS = {
   friend: {n: 'Друг', d: 'Тёплый и весёлый, как обычно', hi: 'Спросите что угодно, пришлите фото задачи или попросите игру.', add: ''},
@@ -965,13 +965,17 @@ function picCard(src){
 async function draw(text, src){
   if(!media().key){ toast('Для картинок впишите ключ в настройках, сервис OpenAI'); openSettings(); return; }
   const chat = cur, ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 180000);
+  // память: без нового фото меняем последнюю картинку чата, если не просят новую
+  const fresh = /^\s*(нарисуй|сгенерируй)(?![а-яё])|с нуля|нов(ый|ую|ое) (рисунок|картин|фото|арт|изображ)/i.test(text);
+  const last = [...msgs].reverse().find(m => m.pic);
+  const base = src || (!fresh && last ? last.pic : null);
   curCtl = ctl; stopped = false; micOff(); busyUI(true); mood('think'); $('inp').value = ''; resize(); if(src) reset();
-  msgs.push({role: 'user', text, img: src || undefined, t: Date.now()}); persist(); render(); toast('Рисую, это может занять минуту…');
+  msgs.push({role: 'user', text, img: src || undefined, t: Date.now()}); persist(); render(); toast(base && !src ? 'Меняю прошлую картинку…' : 'Рисую, это может занять минуту…');
   try{
     const auth = {'Authorization': 'Bearer ' + media().key};
     let req;
-    if(src){ // своё фото идёт на редактирование
-      const form = new FormData(); form.append('model', imgModel); form.append('prompt', text); form.append('image', await (await fetch(src)).blob(), 'image.jpg');
+    if(base){ // своё фото или прошлая картинка идут на редактирование
+      const form = new FormData(); form.append('model', imgModel); form.append('prompt', src ? text : text + '. Измени только это, всё остальное на картинке сохрани: персонажа, цвета, одежду, позу и фон.'); form.append('image', await (await fetch(base)).blob(), 'image.png');
       req = {url: '/images/edits', headers: auth, body: form};
     } else req = {url: '/images/generations', headers: {...auth, 'Content-Type': 'application/json'}, body: JSON.stringify({model: imgModel, prompt: text, n: 1, size: '1024x1024'})};
     const r = await fetch(media().base + req.url, {method: 'POST', signal: ctl.signal, headers: req.headers, body: req.body});
