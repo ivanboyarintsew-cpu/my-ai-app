@@ -322,7 +322,7 @@ body.drop #dock form{border-color:var(--acc);background:var(--soft)}
 <div id="toast" role="status"></div>
 
 <script>
-const VER = '3.9.0';
+const VER = '3.9.1';
 const SYS = "Тебя зовут Сэм. Ты добрый, весёлый и заботливый друг-помощник, отвечаешь по-русски на «ты» простым языком. Будь тёплым, хвали за старание, иногда добавляй смайлики (😊🤗😅), но в меру. Проявляй интерес к собеседнику: примерно в каждом втором ответе в конце задавай один короткий дружеский вопрос про его интересы, например «А тебе нравится футбол? 😅». Не задавай вопрос, когда решаешь срочную задачу или пишешь код игры. Отвечай кратко и по делу, без длинных вступлений и лишней воды, если не просят подробно. Важное (правила, определения, формулы, итоговый ответ) выделяй **жирным**. Шаги пиши нумерованным списком. Не используй LaTeX и знаки $: формулы и обозначения пиши обычными символами (∠A, △ABC, AB², √9, ×, ÷). Если прислали фото с заданием, прочитай его и объясни решение по шагам. Когда просят создать игру или приложение, пиши его одним готовым HTML-файлом: весь CSS и JS внутри, без внешних библиотек и картинок по ссылкам. Игра должна работать на телефоне: управление касаниями, viewport width=device-width, на весь экран. В <title> дай игре короткое русское название. Рекорды и прогресс сохраняй в localStorage, cookies не используй. Отдавай код одним блоком ```html, а перед ним коротко напиши, что сделано и как играть. Если просят изменить игру, присылай полный обновлённый файл.";
 const PERS = {
   friend: {n: 'Друг', d: 'Тёплый и весёлый, как обычно', hi: 'Спросите что угодно, пришлите фото задачи или попросите игру.', add: ''},
@@ -721,8 +721,9 @@ async function send(text, cont){
   const words = ws ? ['Читаю, что нашлось…', 'Сверяю источники…', 'Почти готово…'] : ['Подбираю слова…', 'Проверяю себя…', 'Ещё чуть-чуть…']; let wn = 0;
   const wt = setInterval(() => { say1.textContent = words[wn++ % words.length]; }, 3500);
   const ctl = new AbortController(); curCtl = ctl; stopped = false; let tick = Date.now();
-  const wd = setInterval(() => { if(Date.now() - tick > 60000) ctl.abort(); }, 4000);
-  const finish = () => { clearInterval(wd); clearInterval(wt); backup = null; busyUI(false); };
+  const wd = setInterval(() => { if(Date.now() - tick > (effUse === 'high' ? 600000 : effUse === 'medium' ? 240000 : 60000)) ctl.abort(); }, 4000);
+  let lock = null; if(navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { lock = l; }).catch(() => {});
+  const finish = () => { clearInterval(wd); if(lock) lock.release().catch(() => {}); clearInterval(wt); backup = null; busyUI(false); };
   let full = '', srcs = [], cut = false;
   // Кладёт полученный текст в чат; при продолжении убирает служебный вопрос и дописывает прежний ответ
   const keep = () => {
@@ -744,7 +745,7 @@ async function send(text, cont){
       const input = msgs.slice(-20).map(m => m.role === 'user'
         ? {role: 'user', content: [{type: 'input_text', text: say(m)}].concat(pics(m).map(u => ({type: 'input_image', image_url: u})))}
         : {role: 'assistant', content: [{type: 'output_text', text: m.text}]});
-      const body = {model, instructions: sys(), input, stream: true, max_output_tokens: maxTok};
+      const body = {model, instructions: sys(), input, stream: true, max_output_tokens: lim()};
       if(effUse) body.reasoning = {effort: effUse};
       if(ws) body.tools = [{type: 'web_search'}];
       return fetch((bases.openai || 'https://api.openai.com/v1').replace(/\/+$/, '') + '/responses', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key}, body: JSON.stringify(body)});
@@ -753,7 +754,7 @@ async function send(text, cont){
       const messages = [{role: 'system', content: sys()}].concat(msgs.slice(-20).map(m => m.role === 'user'
         ? {role: 'user', content: m.img ? [{type: 'text', text: say(m)}].concat(pics(m).map(u => ({type: 'image_url', image_url: {url: u}}))) : m.text}
         : {role: 'assistant', content: m.text}));
-      return fetch((bases.openai || 'https://api.openai.com/v1').replace(/\/+$/, '') + '/chat/completions', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key}, body: JSON.stringify({...(effUse && !sModel ? {reasoning_effort: effUse} : {}), model: sModel || model, messages, stream: true, max_tokens: maxTok})});
+      return fetch((bases.openai || 'https://api.openai.com/v1').replace(/\/+$/, '') + '/chat/completions', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key}, body: JSON.stringify({...(effUse && !sModel ? {reasoning_effort: effUse} : {}), model: sModel || model, messages, stream: true, max_tokens: lim()})});
     };
     const callA = (f, ws) => {
       const arr = [];
@@ -765,7 +766,7 @@ async function send(text, cont){
         const prev = arr[arr.length - 1];
         if(prev && prev.role === role) prev.content = prev.content.concat(parts); else arr.push({role, content: parts});
       });
-      const body = {model, max_tokens: maxTok, system: sys(), messages: arr, stream: true};
+      const body = {model, max_tokens: lim(), system: sys(), messages: arr, stream: true};
       if(effUse) body.output_config = {effort: effUse};
       if(ws) body.tools = [{type: 'web_search_20250305', name: 'web_search', max_uses: 3}];
       return fetch((bases.anthropic || 'https://api.anthropic.com').replace(/\/+$/, '').replace(/\/v1$/, '') + '/v1/messages', {method: 'POST', signal: ctl.signal, headers: {'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true'}, body: JSON.stringify(body)});
@@ -1058,6 +1059,7 @@ async function film(text){
   }
   clearTimeout(timer); busyUI(false); mood('');
 }
+function lim(){ return effUse === 'high' ? Math.max(maxTok, 32000) : maxTok; }
 function setWeb(){ $('web').classList.toggle('on', web); $('web').setAttribute('aria-pressed', web); $('inp').placeholder = web ? 'Найду в интернете…' : 'Спросите о чём угодно'; }
 $('web').onclick = () => { web = !web; store.set('web', web); setWeb(); };
 
