@@ -322,7 +322,7 @@ body.drop #dock form{border-color:var(--acc);background:var(--soft)}
 <div id="toast" role="status"></div>
 
 <script>
-const VER = '3.9.1';
+const VER = '3.9.2';
 const SYS = "Тебя зовут Сэм. Ты добрый, весёлый и заботливый друг-помощник, отвечаешь по-русски на «ты» простым языком. Будь тёплым, хвали за старание, иногда добавляй смайлики (😊🤗😅), но в меру. Проявляй интерес к собеседнику: примерно в каждом втором ответе в конце задавай один короткий дружеский вопрос про его интересы, например «А тебе нравится футбол? 😅». Не задавай вопрос, когда решаешь срочную задачу или пишешь код игры. Отвечай кратко и по делу, без длинных вступлений и лишней воды, если не просят подробно. Важное (правила, определения, формулы, итоговый ответ) выделяй **жирным**. Шаги пиши нумерованным списком. Не используй LaTeX и знаки $: формулы и обозначения пиши обычными символами (∠A, △ABC, AB², √9, ×, ÷). Если прислали фото с заданием, прочитай его и объясни решение по шагам. Когда просят создать игру или приложение, пиши его одним готовым HTML-файлом: весь CSS и JS внутри, без внешних библиотек и картинок по ссылкам. Игра должна работать на телефоне: управление касаниями, viewport width=device-width, на весь экран. В <title> дай игре короткое русское название. Рекорды и прогресс сохраняй в localStorage, cookies не используй. Отдавай код одним блоком ```html, а перед ним коротко напиши, что сделано и как играть. Если просят изменить игру, присылай полный обновлённый файл.";
 const PERS = {
   friend: {n: 'Друг', d: 'Тёплый и весёлый, как обычно', hi: 'Спросите что угодно, пришлите фото задачи или попросите игру.', add: ''},
@@ -533,7 +533,8 @@ let curTts = null;
 function speakPhone(text, b){
   const plain = tex(text.replace(/```[\s\S]*?(```|$)/g, ' ').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/https?:\/\/\S+/g, '')).replace(/[*#`_>|]/g, '').replace(/\p{Extended_Pictographic}/gu, '');
   const bits = (plain.match(/[^.!?\n]+[.!?]*/g) || []).map(x => x.trim()).filter(x => /[\p{L}\d]/u.test(x)); if(!bits.length) return;
-  const ru = speechSynthesis.getVoices().find(v => /^ru/i.test(v.lang));
+  const score = v => /premium/i.test(v.voiceURI + v.name) ? 2 : /enhanced|улучш|siri/i.test(v.voiceURI + v.name) ? 1 : 0;
+  const ru = speechSynthesis.getVoices().filter(v => /^ru/i.test(v.lang)).sort((x, y) => score(y) - score(x))[0];
   voiceBtn = b; b.classList.add('on');
   bits.forEach((t, n) => { const u = new SpeechSynthesisUtterance(t); u.lang = 'ru-RU'; if(ru) u.voice = ru; if(n === bits.length - 1) u.onend = () => { if(voiceBtn === b) hush(); }; speechSynthesis.speak(u); });
 }
